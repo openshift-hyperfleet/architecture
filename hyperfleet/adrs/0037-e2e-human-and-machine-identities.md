@@ -1,10 +1,12 @@
 ---
 Status: Active
 Owner: HyperFleet Platform Team
-Last Updated: 2026-11-10
+Last Updated: 2026-11-30
 ---
 
 # 0037 — Human and Machine Identities in E2E Authentication
+
+> **Superseded in part.** The text below is the original decision, kept for history. Where it conflicts with [ADR-0043](0043-single-authentication-model.md), ADR-0043 takes precedence. ADR-0043 removes the mode selection this record assumes, so the per-mode behavior below (`In NONE`, `In API, EDGE and EDGE+API`, `In EDGE`) is historical. The human and machine identity split, the mock OIDC issuer, and the tenant-scoping preconditions remain in force.
 
 ## Context
 

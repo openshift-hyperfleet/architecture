@@ -76,7 +76,7 @@ A row can run only after the story that owns it merges. E2E rows on the PostgreS
 | `make test-helm` | hyperfleet-sentinel, hyperfleet-adapter |
 | `make test-integration` | hyperfleet-sentinel |
 | `make test-alerts` | hyperfleet-adapter has this `promtool test rules` pattern. HYPERFLEET-1882 selects the repository for the Broker rules |
-| `make build`, then `./bin/hyperfleet-e2e test --label-filter=...` | hyperfleet-e2e, local runs. Set `HYPERFLEET_API_URL` and `AUTH_MODE` for the cluster |
+| `make build`, then `./bin/hyperfleet-e2e test --label-filter=...` | hyperfleet-e2e, local runs. Set `HYPERFLEET_API_URL` for the cluster |
 | `make install-hyperfleet`, `make install-api`, `make install-desire-delivery`, `make install-adapters`, `make install-sentinels`, `make template-helmfile` | hyperfleet-infra |
 | `tier0-nightly`, `tier1-nightly`, `tier2-nightly` | Prow jobs for hyperfleet-e2e |
 | `integration` | Prow presubmit job for hyperfleet-broker |

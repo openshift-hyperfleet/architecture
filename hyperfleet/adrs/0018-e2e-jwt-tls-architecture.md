@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Platform Team
-Last Updated: 2026-11-10
+Last Updated: 2026-11-30
 ---
 
 # 0018 — E2E JWT/TLS Architecture
@@ -10,8 +10,9 @@ Last Updated: 2026-11-10
 >
 > - [ADR-0035](0035-e2e-mode-aware-authentication.md) replaces the client flow, the fixed gateway-header contract and the HTTP-only path from Envoy to the API.
 > - [ADR-0037](0037-e2e-human-and-machine-identities.md) replaces the service account token choice for normal API calls and reverses the rejection of a mock OIDC server.
+> - [ADR-0043](0043-single-authentication-model.md) removes the mode selection: there is one authentication model, and the suite authenticates every call.
 >
-> The [E2E client contract](../docs/gateway-authentication-design.md#e2e-client-contract) gives the current scheme for each `AUTH_MODE`. The cloud-agnostic approach, external runner and exclusion of TLS testing remain in force.
+> The [E2E client contract](../docs/gateway-authentication-design.md#e2e-client-contract) gives the current scheme. The cloud-agnostic approach, external runner and exclusion of TLS testing remain in force.
 
 ## Context
 
