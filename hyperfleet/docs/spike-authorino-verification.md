@@ -35,7 +35,9 @@ findings here.
 ## 2. Method
 
 **Environment:** local kind cluster (Cilium CNI) with the `hyperfleet-infra`
-gateway stack (`HELMFILE_ENV=kind`, `AUTH_MODE=EDGE+API`), mock OIDC issuer
+gateway stack (`HELMFILE_ENV=kind`, `AUTH_MODE=EDGE+API` — the setting when the
+spike ran; [ADR-0040](../adrs/0040-single-authentication-model.md) has since
+fixed that model as the only one), mock OIDC issuer
 (`OIDC_ISSUER_MODE=mock`), via `make install-gateway`.
 
 **Deployed versions (2026-11-17):**

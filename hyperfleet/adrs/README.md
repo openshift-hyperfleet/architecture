@@ -115,3 +115,4 @@ What did we decide? State it plainly.
 | [0037](0037-e2e-human-and-machine-identities.md) | Human and Machine Identities in E2E Authentication | Active | 2026-11-10 |
 | [0038](0038-gateway-certificate-rotation.md) | Gateway Certificate and Key Rotation | Active | 2026-11-11 |
 | [0039](0039-desire-store-gateway-reachability-tls-trust.md) | Desire Store Gateway Reachability and TLS Trust | Active | 2026-11-24 |
+| [0040](0040-single-authentication-model.md) | A Single Authentication Model: Authorino at the Edge, Wristband Trust at the API | Active | 2026-11-30 |
