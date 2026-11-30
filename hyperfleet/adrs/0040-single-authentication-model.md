@@ -19,9 +19,9 @@ HyperFleet has one authentication model, formerly named `EDGE+API`:
 - The API validates the Wristband's issuer, audience, signature and required expiration, takes caller identity from `sub`, tenant context from configured claims, and the system-caller bypass from `hf_system`. It ignores unsigned identity and tenant headers.
 - Internal gateway hops use server TLS, not mTLS.
 
-No deployment selects an authentication mode. There is no unauthenticated, API-only or edge-only path.
+No deployment selects an authentication mode. There is no unauthenticated, API-only or edge-only path for API traffic. The unauthenticated ACME solver route on the HTTP listener ([ADR-0036](0036-management-cluster-ingress-tls-termination.md)) is not API traffic.
 
-The model is the safest of the four ADR-0034 described, because both boundaries verify. Authorino authenticates at the edge, and the API independently validates a signed credential: a request that bypasses the gateway fails Wristband validation, and a forged header cannot grant tenant scope or system identity because the API does not read unsigned headers for them.
+The model is the safest of the four ADR-0034 described, because both boundaries verify. Authorino authenticates at the edge, and the API independently validates a signed credential: a request that bypasses the gateway carries no Wristband and fails validation, and a forged header cannot grant tenant scope or system identity because the API does not read unsigned headers for them. The NetworkPolicy, not validation, confines which workloads can reach the API directly.
 
 ### Relationship to ADR-0034
 
