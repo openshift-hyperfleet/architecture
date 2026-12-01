@@ -12,7 +12,7 @@ Last Updated: 2026-11-18
 
 ## Decision
 
-**Partial supersession:** [ADR-0039](0039-sweeper-partition-enumeration.md) replaces the universal partition-scope requirement below only for sweeper-only partition metadata enumeration. That operation uses an operation-scoped Wristband without a partition. All desire-record operations retain their existing partition and caller rules; API-mediated access and signed Wristband trust remain mandatory.
+**Partial supersession:** [ADR-0040](0040-sweeper-partition-enumeration.md) replaces the universal partition-scope requirement below only for sweeper-only partition metadata enumeration. That operation uses an operation-scoped Wristband without a partition. All desire-record operations retain their existing partition and caller rules; API-mediated access and signed Wristband trust remain mandatory.
 
 The Desire Store has three caller classes:
 

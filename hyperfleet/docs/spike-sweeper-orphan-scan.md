@@ -10,7 +10,7 @@ Last Updated: 2026-11-24
 **Epic:** [HYPERFLEET-1518](https://redhat.atlassian.net/browse/HYPERFLEET-1518)\
 **Consumer:** [HYPERFLEET-1840: Centralized desire sweeper](https://redhat.atlassian.net/browse/HYPERFLEET-1840)
 
-**Decision state: option 2 recorded in [ADR-0039](../adrs/0039-sweeper-partition-enumeration.md).** This PR records partition enumeration from remaining desire rows, the API/Postgres metadata boundary, and the narrow authorization and v1 compatibility exceptions. The ADR, earlier ADR references, detailed design, HLD, glossary, and test plan are updated together. This is a design decision, not a claim that the endpoint is published or implemented. HYPERFLEET-1823 remains open for the separate deletion-safety decisions, remaining recommendations, and ticket/specification integration described in the [design gates](#review-and-implementation-gates) and [acceptance-criteria mapping](#acceptance-criteria-mapping).
+**Decision state: option 2 recorded in [ADR-0040](../adrs/0040-sweeper-partition-enumeration.md).** This PR records partition enumeration from remaining desire rows, the API/Postgres metadata boundary, and the narrow authorization and v1 compatibility exceptions. The ADR, earlier ADR references, detailed design, HLD, glossary, and test plan are updated together. This is a design decision, not a claim that the endpoint is published or implemented. HYPERFLEET-1823 remains open for the separate deletion-safety decisions, remaining recommendations, and ticket/specification integration described in the [design gates](#review-and-implementation-gates) and [acceptance-criteria mapping](#acceptance-criteria-mapping).
 
 ## What and Why
 
@@ -40,11 +40,11 @@ In scope: discovery through the Desire Store API; safe interpretation of source 
 
 ## Recorded Decision and Remaining Recommendations
 
-Only partition enumeration and its associated API, authorization, and compatibility choices are recorded by ADR-0039. The other rows remain recommendations subject to the design gates below.
+Only partition enumeration and its associated API, authorization, and compatibility choices are recorded by ADR-0040. The other rows remain recommendations subject to the design gates below.
 
 | Topic | Decision or recommendation |
 | --- | --- |
-| Partition discovery | **Recorded in ADR-0039.** Option 2: add a sweeper-only metadata operation listing partitions represented by remaining desire records, across all three desire types |
+| Partition discovery | **Recorded in ADR-0040.** Option 2: add a sweeper-only metadata operation listing partitions represented by remaining desire records, across all three desire types |
 | Orphan detection | Require an authoritative lookup establishing that the specific `resource_id` is absent. Lookup failures and missing provenance do not establish an orphan |
 | Remote deletion | Proposed: write a `DeleteDesire` for an orphaned managed target and let its partition's Applier perform Kubernetes deletion. Resolve the supersede safety gate and publish/enforce the target-identity invariant that A1 relies on before enabling this path |
 | Confirmation | Read the current `DeleteDesire`; require `Successful=True`, `reason=Deleted`, and `observedGeneration` equal to that record's `generation`. Before relying on this for cleanup, prevent a status from a previous record incarnation from confirming a recreated delete |
@@ -57,9 +57,9 @@ Only partition enumeration and its associated API, authorization, and compatibil
 
 ### API and Authorization
 
-The wire contract and scoped authorization exception recorded by [ADR-0039](../adrs/0039-sweeper-partition-enumeration.md) are in [Sweeper Partition Enumeration](desire-store-dd.md#sweeper-partition-enumeration). The operation is `GET /api/hyperfleet/desire-store/v1/partitions` with opaque keyset pagination. It returns partition identifiers only, derived from records still present in the store. It includes partitions containing only retained deletes or reads and does not join to API registrations or AuthConfig.
+The wire contract and scoped authorization exception recorded by [ADR-0040](../adrs/0040-sweeper-partition-enumeration.md) are in [Sweeper Partition Enumeration](desire-store-dd.md#sweeper-partition-enumeration). The operation is `GET /api/hyperfleet/desire-store/v1/partitions` with opaque keyset pagination. It returns partition identifiers only, derived from records still present in the store. It includes partitions containing only retained deletes or reads and does not join to API registrations or AuthConfig.
 
-Only the authenticated sweeper identity receives this permission. Adapters and remote Appliers cannot list partitions. Every desire read, write, status update, and delete remains partition-addressed and partition-authorized. The listing permission must never mean a wildcard partition on a desire route. ADR-0039 records this narrow exception to the universal partition-scope wording in [ADR-0022](../adrs/0022-api-mediated-desire-store-access.md) and [ADR-0029](../adrs/0029-desire-store-authorization.md).
+Only the authenticated sweeper identity receives this permission. Adapters and remote Appliers cannot list partitions. Every desire read, write, status update, and delete remains partition-addressed and partition-authorized. The listing permission must never mean a wildcard partition on a desire route. ADR-0040 records this narrow exception to the universal partition-scope wording in [ADR-0022](../adrs/0022-api-mediated-desire-store-access.md) and [ADR-0029](../adrs/0029-desire-store-authorization.md).
 
 No new partition registry or persisted lifecycle is introduced. Removing the final desire makes a partition cease to appear; it does not invoke a partition-delete API or decommission a management cluster.
 
@@ -199,7 +199,7 @@ Capacity validation must include all three types, predominantly live origins, la
 | Alternative | Assessment |
 | --- | --- |
 | Option 1: complete cleanup before decommission removes registration | Can keep the Applier reachable during normal teardown, but cannot discover leftovers after a failed/bypassed teardown or lost registration. Requires coordination with the decommission workflow |
-| Option 2: enumerate partitions from remaining store rows | Selected in ADR-0039. Covers residual rows without a registry or dependency on live registrations. Adds a metadata route, a separate API/Postgres query and sweeper client operation, an authorization exception, and integration tests. Keeps the shared partition-scoped store interface unchanged; cannot restore an unavailable Applier |
+| Option 2: enumerate partitions from remaining store rows | Selected in ADR-0040. Covers residual rows without a registry or dependency on live registrations. Adds a metadata route, a separate API/Postgres query and sweeper client operation, an authorization exception, and integration tests. Keeps the shared partition-scoped store interface unchanged; cannot restore an unavailable Applier |
 | Options 1 and 2 together | Compatible, but not required to close the discovery gap. Adds two cleanup entry points and ordering/retry obligations. Reuse the same confirmation rules if decommission cleanup is added separately |
 | Accept the registration-list gap | Leaves exactly the fully-decommissioned partitions in the ticket undiscoverable; rejected |
 | Direct DB scan by sweeper | Avoids a new API operation but violates API-mediated access and distributes database access; rejected |
@@ -215,13 +215,13 @@ The spike owner retains these unresolved design and coordination actions under H
 
 | Gate | Required resolution before closing HYPERFLEET-1823 |
 | --- | --- |
-| Remaining design decisions | Option 2, the API/Postgres metadata boundary, and its narrow authorization/v1 exceptions are recorded in ADR-0039. Settle the deletion-safety gates below and record the remaining cleanup/retention and 12-hour cadence decisions, including the ownership delay |
+| Remaining design decisions | Option 2, the API/Postgres metadata boundary, and its narrow authorization/v1 exceptions are recorded in ADR-0040. Settle the deletion-safety gates below and record the remaining cleanup/retention and 12-hour cadence decisions, including the ownership delay |
 | Decommissioned-partition row cleanup | Discovery is decided; row cleanup is not. When a registration and its AuthConfig are removed, no Applier remains to confirm a new delete, and standalone reads are retained by this design. Decide who removes those rows and under which authorization and safety rule: an existing decommission mechanism, a sweeper partition-delete operation, or the cluster lifecycle/decommission flow. If no mechanism is selected, explicitly accept permanent retention of those rows and record the owner. Enumeration alone does not satisfy this gate |
 | Confirmation after recreation | With API/store and Applier owners, select a mechanism and record its implementation/test ticket, or explicitly accept the documented leaked-object risk under the conditions above and track monotonic versions as a follow-up. PR #273 only documents the limit; this document does not yet record acceptance |
 | Destructive supersede safety | With API/store and Adapter owners, settle the store-side atomic guard for the inspected apply, including same-version recreation, and enforce the A1 invariant across both intervals. The invariant excludes reassignment by a differently identified live source but leaves same-origin replacement applies and the separate source-absence check to be addressed. Record the implementation/test owner and ticket |
 | Read cleanup after confirmed delete | With API/store and Adapter owners, define and test atomic read removal against the same confirmed delete and absence of a replacement apply, including an intervening `PreCheckFailed` status write. Retain the read when the guard fails. Assign implementation and test ownership |
 | A1 target-identity invariant and Q1 | The inspected API and adapter configurations support A1: IDs are generated server-side UUID v7 values with no restore route, and inspected adapters derive target names or namespaces from that ID. Before enabling orphan remote deletion, publish the exclusive ownership and ID-derived naming rule in the Adapter authoring guide, add configuration/conformance tests for it, and audit adapters or PoC repositories that do not follow it. Record the owner and ticket for that work. If an adapter cannot follow the rule, specify and test coordination with in-flight Applier work. A1 does not close the separate same-version record/status races or exclude a delayed apply for the deleted origin. Enumeration can proceed independently |
-| Architecture integration | ADR-0039, ADR-0022/0029, HLD, glossary, and SWP-6 through SWP-9 record partition enumeration. C3 tracks the remaining cleanup decisions. G2 tracks sweep testing and G15 tracks the API/Postgres integration of the merged store exemption |
+| Architecture integration | ADR-0040, ADR-0022/0029, HLD, glossary, and SWP-6 through SWP-9 record partition enumeration. C3 tracks the remaining cleanup decisions. G2 tracks sweep testing and G15 tracks the API/Postgres integration of the merged store exemption |
 | Ticket and specification integration | HYPERFLEET-1821 is closed, so the original “before OpenAPI finalization” criterion can no longer be met in sequence. Update HYPERFLEET-1823's AC5 to require the Detailed Design amendment and follow-up OpenAPI publication before implementing the new operation. Record follow-up IDs and scope acceptance for the metadata route, authorization, clients, provenance, and tests; narrow the one-partition wording in HYPERFLEET-1840 and affected API/gateway stories to desire-record operations. Link the accepted decision from HYPERFLEET-1840 to satisfy AC6 |
 
 **Decommissioned-row evidence:** No existing row-cleanup mechanism was found. The operator reference records that deleting a registration does not yet revoke its AuthConfig and assigns AuthConfig rendering and removal to HYPERFLEET-1831; no management-cluster decommission flow is documented. The sweeper can enumerate these partitions but cannot confirm a new delete after their Applier is gone. Row removal therefore needs an owner in the decommission/registration lifecycle or an explicit retention decision; this PR does not add a partition-delete operation.
@@ -245,7 +245,7 @@ The deletion-safety decisions and the A1 invariant work remain separately tracke
 
 ## Validation Obligations
 
-The existing SWP-1 through SWP-5 and CAS-5 scenarios in the [Desire Store test plan](e2e-testing/desire-store-test-plan.md#sweeper-privileges) remain relevant. SWP-6 through SWP-9 now specify partition-enumeration and metadata-authorization tests for ADR-0039; their implementation/test ownership still requires assignment. C3 records that decision separately from unresolved cleanup safety. Extend the cleanup tests after their design gates are resolved. At minimum, tests must prove:
+The existing SWP-1 through SWP-5 and CAS-5 scenarios in the [Desire Store test plan](e2e-testing/desire-store-test-plan.md#sweeper-privileges) remain relevant. SWP-6 through SWP-9 now specify partition-enumeration and metadata-authorization tests for ADR-0040; their implementation/test ownership still requires assignment. C3 records that decision separately from unresolved cleanup safety. Extend the cleanup tests after their design gates are resolved. At minimum, tests must prove:
 
 - A partition absent from registrations is still enumerated when any desire type remains; empty partitions disappear. Pagination is bounded, deduplicated, and handles concurrent additions/removals without treating failure as an empty store.
 - Only the sweeper can list partition metadata. A metadata Wristband cannot read or mutate desires, and malformed or mixed scope claims fail before any data access.
@@ -267,12 +267,12 @@ These are tests to implement, not tests executed by this documentation change.
 
 | Ticket criterion | Status with this PR | Completion requirement |
 | --- | --- | --- |
-| Decide enumeration, including fully-decommissioned clusters | Decision recorded | [ADR-0039](../adrs/0039-sweeper-partition-enumeration.md) selects option 2, its metadata contract and authorization, and separates discovery from remote-deletion capability. This decision and its supporting documents are included for review and merge |
+| Decide enumeration, including fully-decommissioned clusters | Decision recorded | [ADR-0040](../adrs/0040-sweeper-partition-enumeration.md) selects option 2, its metadata contract and authorization, and separates discovery from remote-deletion capability. This decision and its supporting documents are included for review and merge |
 | Define deletion confirmation | Recommendation; safety decision open | [Deletion Confirmation](#deletion-confirmation) names condition, reason, and generation checks; resolve incarnation safety before relying on them for cleanup |
 | Define which delete/read records are removed | Recommendation; safety decisions open | [Record Cleanup](#record-cleanup) proposes record ordering and retention; resolve destructive supersede and read-cleanup safety, and publish/enforce the target-identity invariant that A1 relies on |
 | Confirm or revise roughly 12-hour cadence | Recommendation awaiting decision | [Cadence and Operations](#cadence-and-operations) recommends 12 hours and describes its limits; record the cadence decision |
 | Amend detailed design before OpenAPI finalization | Amendment recorded; original sequence missed | Specification 0.2.0 already shipped. This PR records the [subsequent amendment](desire-store-dd.md#sweeper-partition-enumeration); update HYPERFLEET-1823's AC5 to require publication of the follow-up OpenAPI specification before implementing the new endpoint |
-| Record decision in architecture and link from sweeper story | Architecture record included; story link outstanding | ADR-0039 and the related architecture updates record enumeration. Add the reverse link from HYPERFLEET-1840 and record the remaining spike decisions; a Jira link from this file does not satisfy that criterion |
+| Record decision in architecture and link from sweeper story | Architecture record included; story link outstanding | ADR-0040 and the related architecture updates record enumeration. Add the reverse link from HYPERFLEET-1840 and record the remaining spike decisions; a Jira link from this file does not satisfy that criterion |
 
 **Jira alignment required before closing HYPERFLEET-1823:** AC5 still uses the original timing. Proposed replacement: "If the decision changes the Desire Store API surface, amend the Detailed Design and publish the follow-up OpenAPI contract before implementing the new operation." AC6 still requires a link from HYPERFLEET-1840 back to the architecture decision; add that link to the sweeper story after this ADR is published. These ticket changes are not made by this repository edit.
 
@@ -280,7 +280,7 @@ These are tests to implement, not tests executed by this documentation change.
 
 - [HYPERFLEET-1823](https://redhat.atlassian.net/browse/HYPERFLEET-1823)
 - [HYPERFLEET-1840](https://redhat.atlassian.net/browse/HYPERFLEET-1840)
-- [ADR-0039: Sweeper Partition Enumeration](../adrs/0039-sweeper-partition-enumeration.md)
+- [ADR-0040: Sweeper Partition Enumeration](../adrs/0040-sweeper-partition-enumeration.md)
 - [Desire Store Detailed Design](desire-store-dd.md)
 - [Desire Store Architecture Overview](desire-store-hld.md)
 - [Desire Identity and Ownership](spike-desire-identity-ownership.md)

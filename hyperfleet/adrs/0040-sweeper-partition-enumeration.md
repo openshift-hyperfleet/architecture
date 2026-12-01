@@ -1,10 +1,10 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-19
+Last Updated: 2026-12-01
 ---
 
-# 0039 - Sweeper Partition Enumeration from Remaining Desires
+# 0040 - Sweeper Partition Enumeration from Remaining Desires
 
 ## Context
 
@@ -15,7 +15,7 @@ The centralized Hub sweeper must discover desires left behind after a management
 Select **option 2: enumerate partitions from remaining Desire Store records through a sweeper-only metadata API**.
 
 - Add `GET /api/hyperfleet/desire-store/v1/partitions`, returning distinct partition identifiers represented by at least one `ApplyDesire`, `DeleteDesire`, or `ReadDesire`. Do not filter by registration, AuthConfig, active Applier, owner, or originating API-resource existence. Return identifiers only, without desire content or credentials.
-- Use bounded, opaque keyset pagination in ascending bytewise lexicographic order. The [Detailed Design](../docs/desire-store-dd.md#sweeper-partition-enumeration) defines the response and cursor contract, including default `limit` 100, minimum 1, maximum 1000, and 400 above the maximum. Pagination is not a snapshot; each sweep starts a fresh enumeration.
+- Use bounded, opaque keyset pagination in ascending bytewise lexicographic order. The [Detailed Design](../docs/desire-store-dd.md#sweeper-partition-enumeration) defines the response and cursor contract, including default `limit` 100, minimum 1, maximum 1000, and 400 above the maximum. Enumeration spans scheduled runs when a deadline interrupts a traversal. Resume that traversal from saved progress and start the next traversal at the first page to discover partitions inserted behind the cursor.
 - Implement the query in the Desire Store API/Postgres data layer, outside the shared partition-scoped `SpecStore` interface. Add an explicit metadata operation to the sweeper's HTTP client. Do not introduce a partition registry, an empty/wildcard partition, direct database access for the sweeper, or enumeration methods in every store backend.
 - Authenticate through the existing fleet base host using Hub TokenReview, and authorize only the exact deployed sweeper service-account identity. The signed Wristband must carry `hf_caller_class=fleet-scoped`, that sweeper's `hf_identity`, and `hf_operation=partition-list`, with no `hf_partition`. Both gateway and API must match the dedicated method/path and required identity/scope. Mixed metadata and partition claims are rejected.
 - Every desire-record operation continues to require its existing non-empty partition claim and matching path. It must reject the metadata operation claim. Adapters and remote Appliers receive no enumeration permission; an ordinary partition-scoped Wristband does not authorize enumeration.
