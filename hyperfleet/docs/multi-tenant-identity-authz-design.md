@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Team
-Last Updated: 2026-11-30
+Last Updated: 2026-12-09
 ---
 
 # Multi-Tenant Identity and Authorization Design
@@ -312,7 +312,7 @@ Where does each responsibility live in the request pipeline?
 | Rate limiting | Per-tenant throttling at network edge | Per-handler or global in-process |
 | Tenant filtering | N/A (no DB access) | DAO layer scopes reads and lists to the caller's tenant by containment; a child inherits its owner's tenancy, and the delete-path referencer check runs unscoped (see [Query Filtering](#query-filtering)) |
 
-See [JWT Claim Mapping](#jwt-claim-mapping) for the per-mode authentication contract.
+See [JWT Claim Mapping](#jwt-claim-mapping) for the authentication contract.
 
 ### Option: Gateway-first (JWT validation + tenant extraction at ingress)
 
@@ -321,7 +321,7 @@ Pros:
 - Bad requests rejected before hitting application pods. Saves compute.
 - Centralized auth config if HyperFleet adds more services in the future.
 - Applies uniformly to external and internal traffic: Sentinel and Adapters authenticate at the same gateway via TokenReview, they are not a separate code path.
-- Switching a tenant model or adding an identity provider is a configuration change, in the gateway and, depending on the mode, in the API, with zero code changes and no rebuild.
+- Switching a tenant model or adding an identity provider is a configuration change, in the gateway and in the API, with zero code changes and no rebuild.
 
 Cons:
 
@@ -362,7 +362,7 @@ Cons:
 
 **Gateway-first**, per [ADR-0020](../adrs/0020-envoy-authorino-api-gateway.md) and [ADR-0043](../adrs/0043-single-authentication-model.md). Envoy is the API ingress proxy, and Authorino authenticates all traffic, external and internal, and issues the Wristband. The API takes caller identity and tenant context from the validated Wristband.
 
-This supersedes this document's original phased plan (application middleware first, service mesh sidecar later). The gateway decision also resolves the sidecar/proxy option's biggest open question (how to establish a trusted identity-propagation boundary). It does so directly, through early header stripping before the authorization filter runs, trusted header injection after, and a NetworkPolicy restricting API pod ingress to the gateway only.
+This supersedes this document's original phased plan (application middleware first, service mesh sidecar later). The gateway decision also resolves the sidecar/proxy option's biggest open question (how to establish a trusted identity-propagation boundary). It does so directly, through early header stripping before the authorization filter runs, Wristband issuance after, and a NetworkPolicy restricting API pod ingress to the gateway only.
 
 Why not application-only:
 

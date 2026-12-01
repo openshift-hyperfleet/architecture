@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-30
+Last Updated: 2026-12-09
 ---
 
 # 0036 — Management-Cluster Ingress and TLS Termination

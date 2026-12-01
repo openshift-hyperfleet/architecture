@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-12-04
+Last Updated: 2026-12-09
 ---
 
 # Architecture Decision Records (ADRs)
@@ -121,4 +121,4 @@ Issuer publication uses ADR-0042 because ADR-0041 was already proposed in [PR #2
 | [0039](0039-desire-store-gateway-reachability-tls-trust.md) | Desire Store Gateway Reachability and TLS Trust | Active | 2026-11-24 |
 | [0040](0040-sweeper-partition-enumeration.md) | Sweeper Partition Enumeration from Remaining Desires | Active | 2026-12-02 |
 | [0042](0042-management-cluster-issuer-publication.md) | Publish Management-Cluster Issuers at the Hub | Active | 2026-12-04 |
-| [0043](0043-single-authentication-model.md) | A Single Authentication Model: Authorino at the Edge, Wristband Trust at the API | Active | 2026-11-30 |
+| [0043](0043-single-authentication-model.md) | A Single Authentication Model: Authorino at the Edge, Wristband Trust at the API | Active | 2026-12-09 |

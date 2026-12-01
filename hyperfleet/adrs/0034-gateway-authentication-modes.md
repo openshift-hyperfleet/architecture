@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-30
+Last Updated: 2026-12-09
 ---
 
 # 0034 — Gateway Authentication Modes and Wristband Trust

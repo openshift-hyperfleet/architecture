@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: Leonardo Dorneles
-Last Updated: 2026-11-24
+Last Updated: 2026-12-09
 ---
 
 # Spike: Verify Authorino Revocation Delay and Issuer Enforcement for the Desire Store Gateway
