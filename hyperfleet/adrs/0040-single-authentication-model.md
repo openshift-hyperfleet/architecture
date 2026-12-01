@@ -8,7 +8,7 @@ Last Updated: 2026-11-30
 
 ## Context
 
-[ADR-0034](0034-gateway-authentication-modes.md) decides that each deployment selects one of four authentication modes (`NONE`, `API`, `EDGE`, `EDGE+API`) through `AUTH_MODE`. The operator never fully offered that choice. The operator's `HyperFleetConfig` carries no mode field and requires `authentication.identityProviders` with at least one `https` issuer ([HYPERFLEET-1534](https://redhat.atlassian.net/browse/HYPERFLEET-1534)) — it has only ever deployed the `EDGE+API` path. [HYPERFLEET-1910](https://redhat.atlassian.net/browse/HYPERFLEET-1910) then removed `AUTH_MODE` from `hyperfleet-infra` ([PR #138](https://github.com/openshift-hyperfleet/hyperfleet-infra/pull/138)), leaving the former `EDGE+API` model as the only one the code renders. The records and the code now disagree; this record closes the gap.
+[ADR-0034](0034-gateway-authentication-modes.md) decides that each deployment selects one of four authentication modes (`NONE`, `API`, `EDGE`, `EDGE+API`) through `AUTH_MODE`. The operator never fully offered that choice. The operator's `HyperFleetConfig` carries no mode field and requires `authentication.identityProviders` with at least one `https` issuer ([HYPERFLEET-1534](https://redhat.atlassian.net/browse/HYPERFLEET-1534)) — the operator will deploy only the `EDGE+API` model, and its gateway and API wiring are tracked in [HYPERFLEET-1534](https://redhat.atlassian.net/browse/HYPERFLEET-1534) and [HYPERFLEET-1950](https://redhat.atlassian.net/browse/HYPERFLEET-1950), not yet merged. [HYPERFLEET-1910](https://redhat.atlassian.net/browse/HYPERFLEET-1910) then removed `AUTH_MODE` from `hyperfleet-infra` ([PR #138](https://github.com/openshift-hyperfleet/hyperfleet-infra/pull/138)), leaving the former `EDGE+API` model as the only one the code renders. The records and the code now disagree; this record closes the gap.
 
 ## Decision
 
@@ -25,11 +25,11 @@ The model is the safest of the four ADR-0034 described, because both boundaries 
 
 ### Relationship to ADR-0034
 
-This record replaces ADR-0034's mode table and every statement that a deployment selects a mode, including the `EDGE+API` production-default rule and the development-only `NONE` rule. The following parts of ADR-0034 remain in force, now unconditionally: the Wristband trust contract (validation does not re-verify the original client credential), Envoy header stripping, the TokenReview and machine allow-list scheme for service account callers, and server TLS on internal hops. ADR-0034's own amendment of [ADR-0020](0020-envoy-authorino-api-gateway.md) stands.
+This record replaces ADR-0034's mode table and every statement that a deployment selects a mode, including the `EDGE+API` production-default rule and the development-only `NONE` rule. The following parts of ADR-0034 remain in force, now unconditionally: the Wristband trust contract (validation does not re-verify the original client credential), Envoy header stripping, the TokenReview and machine allow-list scheme for service account callers, and server TLS on internal hops. ADR-0034's qualification of [ADR-0020](0020-envoy-authorino-api-gateway.md)'s header stripping remains in force. Its relaxation of Authorino authenticating every caller is superseded by this record.
 
 ## Consequences
 
-**Gains:** The records match the code, and there is one authentication path to test and maintain instead of four. The configuration surface shrinks: `AUTH_MODE` is gone. The operator-driven and `make`-driven deployment paths deploy the identical model. Defense in depth is retained: both the gateway and the API verify.
+**Gains:** The records match the code, and there is one authentication path to test and maintain instead of four. The configuration surface shrinks: `AUTH_MODE` is gone. The operator and `make`-driven deployment paths are meant to deploy the same model once HYPERFLEET-1534 and HYPERFLEET-1950 land. Defense in depth is retained: both the gateway and the API verify.
 
 **Trade-offs:** Every deployment requires an identity provider; an environment without one cannot deploy, and there is no opt-out. Every request depends on Authorino availability and on the API having the Wristband verification keys.
 
