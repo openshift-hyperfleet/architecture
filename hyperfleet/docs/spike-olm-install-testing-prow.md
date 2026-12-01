@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Team
-Last Updated: 2026-11-16
+Last Updated: 2026-11-24
 ---
 # Spike Report: OLM Install Testing in Prow
 
@@ -176,15 +176,16 @@ A Prow job that claims a cluster from an OpenShift CI cluster pool. The pool mai
 
 Example run: [presubmits-e2e-in-cluster-install](https://prow.ci.openshift.org/view/gs/test-platform-results-public/pr-logs/pull/openshift_release/88745/rehearse-88745-pull-ci-openshift-hyperfleet-hyperfleet-operator-main-presubmits-e2e-in-cluster-install/2122460143546273792)
 
-Timeframe:
+The [rehearsal build log](https://gcs.ci.openshift.org/gcs/test-platform-results-public/pr-logs/pull/openshift_release/88745/rehearse-88745-pull-ci-openshift-hyperfleet-hyperfleet-operator-main-presubmits-e2e-in-cluster-install/2122460143546273792/build-log.txt) records these stages.
 
-1. Building the operator image: 4 minutes
-2. Building the operator bundle: 3 minutes
-3. Claiming a cluster: 0 minutes (cluster is idle in the pool, not provisioned per run)
-4. Running install and validation: 2 minutes
-5. Running post test clean up/gather info: 9 minutes
+1. Build the source image (7m 5s).
+2. Build the operator image (2m 59s).
+3. Build the bundle source and bundle image (1m 31s and 2m 22s).
+4. Claim a pre-provisioned cluster (0s reported).
+5. Run pre-test setup (33s), then install and validate (1m 52s).
+6. Gather post-test diagnostics (9m).
 
-Total time: ~18 minutes
+The CI operator reported **25m 34s** of elapsed time for this rehearsal.
 
 **Pros:**
 
@@ -198,7 +199,7 @@ Total time: ~18 minutes
 
 **Cons:**
 
-- Runtime estimates are not yet measured in an actual Prow job -- the example run above is a rehearsal; real job time needs confirming before we treat ~18 minutes as the baseline
+- The timing comes from one rehearsal. Measure regular presubmit runs before setting a runtime baseline.
 - Depends on cluster pool capacity and health
 - Exercises the bundle, but not the release catalog (FBC), channel or default channel resolution that official releases will actually go through
 
@@ -210,13 +211,13 @@ Every other option makes us own some piece of throwaway infrastructure per run (
 
 | Concern               | Option 1 (GKE)            | Option 2/3 (kind)               | Option 4 (vcluster)                  | Option 5 (cluster claim) |
 | --------------------- | ------------------------- | ------------------------------- | ------------------------------------ | ------------------------ |
-| Job time              | \~12-23 min               | \~10-17 min                     | \~11-15 min                          | \~18 min                 |
+| Job time              | \~12-23 min               | \~10-17 min                     | \~11-15 min                          | 25m 34s (one rehearsal)  |
 | Monthly cost          | \~$117-130                | \~$36-200                       | \~$200-300                           | $0 (platform-operated)   |
 | OLM under test        | Pinned v0.28.0 we install | Pinned v0.28.0 we install       | Pinned v0.28.0 we install            | Shipped by the cluster   |
 | Infrastructure we own | GKE cluster per run       | GCE instance(s), kind lifecycle | Host GKE cluster, vcluster lifecycle | None                     |
 | Cleanup burden        | Per-run teardown          | Stale kind clusters             | Stale virtual clusters               | None (pool reclaims)     |
 
-Option 5's only meaningful trade-offs are the dependency on shared pool capacity and the fact we test the bundle install flow when official releases will rely on the FBC. Regardless, this eliminates infrastructure ownership, spin up time, cleanup, managing, and time difference is relatively the same for us.
+Option 5 depends on shared pool capacity and exercises the bundle install flow. Official releases use the FBC. The rehearsal exceeded the runtime estimates for the other options, which still need comparable presubmit measurements. The cluster pool handles provisioning and cleanup.
 
 ## Open Questions
 
