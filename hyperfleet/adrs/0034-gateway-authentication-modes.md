@@ -1,10 +1,12 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-03
+Last Updated: 2026-11-30
 ---
 
 # 0034 — Gateway Authentication Modes and Wristband Trust
+
+> **Superseded in part.** The text below is the original decision, kept for history. Where it conflicts with [ADR-0040](0040-single-authentication-model.md), ADR-0040 takes precedence. ADR-0040 replaces the four-mode table and every statement that a deployment selects a mode, including the `EDGE+API` production default and the development-only `NONE` rule. The Wristband trust contract, Envoy header stripping, the TokenReview and machine allow-list scheme, and server TLS on internal hops remain in force.
 
 ## Context
 
