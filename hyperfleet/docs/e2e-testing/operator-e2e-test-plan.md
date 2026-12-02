@@ -15,21 +15,21 @@ Last Updated: 2026-11-30
 - [Scope](#scope)
 - [How to Read](#how-to-read)
 - [Test Layers](#test-layers)
-- [Coverage Baseline](#coverage-baseline)
-- [Coverage Matrix](#coverage-matrix)
-  - [Manager and Operands](#manager-and-operands)
-  - [OLM Integration](#olm-integration)
-  - [Upgrade](#upgrade)
-  - [Day-One Integration Set](#day-one-integration-set)
-- [Full-Integration Installation Path](#full-integration-installation-path)
-- [Shared E2E Cutover to the Operator](#shared-e2e-cutover-to-the-operator)
-- [Upgrade Placement and Cadence](#upgrade-placement-and-cadence)
-- [Isolation, Cleanup, Diagnostics and Evidence](#isolation-cleanup-diagnostics-and-evidence)
-- [Implementation Decisions](#implementation-decisions)
-- [How This Plan Uses Existing Tickets](#how-this-plan-uses-existing-tickets)
-- [Gaps and Follow-Up Work](#gaps-and-follow-up-work)
-  - [Coverage Matrix Changes](#coverage-matrix-changes)
-- [References](#references)
+  - [Coverage Baseline](#coverage-baseline)
+  - [Coverage Matrix](#coverage-matrix)
+    - [Manager and Operands](#manager-and-operands)
+    - [OLM Integration](#olm-integration)
+    - [Upgrade](#upgrade)
+    - [Day-One Integration Set](#day-one-integration-set)
+  - [Full-Integration Installation Path](#full-integration-installation-path)
+  - [Shared E2E Cutover to the Operator](#shared-e2e-cutover-to-the-operator)
+  - [Upgrade Placement and Cadence](#upgrade-placement-and-cadence)
+  - [Isolation, Cleanup, Diagnostics and Evidence](#isolation-cleanup-diagnostics-and-evidence)
+  - [Implementation Decisions](#implementation-decisions)
+  - [How This Plan Uses Existing Tickets](#how-this-plan-uses-existing-tickets)
+  - [Gaps and Follow-Up Work](#gaps-and-follow-up-work)
+    - [Coverage Matrix Changes](#coverage-matrix-changes)
+  - [References](#references)
 
 ## Scope
 
@@ -237,7 +237,7 @@ If D2 adds the release gate, two further decisions apply.
 | [HYPERFLEET-1707](https://redhat.atlassian.net/browse/HYPERFLEET-1707) | Reuse the OpenShift OLM presubmit for the Operator suite. The owner confirmed Kind for local development, including the Kind-only assertions. |
 | [HYPERFLEET-1869](https://redhat.atlassian.net/browse/HYPERFLEET-1869) | Delivered OP-05 and the Sentinel readiness check used in OP-09a. FU8 adds runtime assertions under the Sentinel epic. |
 | [HYPERFLEET-1616](https://redhat.atlassian.net/browse/HYPERFLEET-1616) | The [spike report](../spike-olm-install-testing-prow.md) recommends OpenShift cluster claims for classic OLM, which FU3 uses. FU9 depends on the Part 2 findings and D1 for OLM v1. |
-| [HYPERFLEET-1413](https://redhat.atlassian.net/browse/HYPERFLEET-1413) | Reuse the upgrade harness for OP-20. Coordinate G5 qualification with the domain owner and record the RC-only cadence in HYPERFLEET-1413 before plan approval. |
+| [HYPERFLEET-1413](https://redhat.atlassian.net/browse/HYPERFLEET-1413) | Reuse the upgrade harness for OP-20. |
 | [HYPERFLEET-1895](https://redhat.atlassian.net/browse/HYPERFLEET-1895) | Delivered bundle validation in presubmit. FU5 includes the proposed Scorecard test (OP-21). |
 | [HYPERFLEET-1846](https://redhat.atlassian.net/browse/HYPERFLEET-1846) | Resolved the dependency for Sentinel coverage in OP-05 and OP-09. |
 
