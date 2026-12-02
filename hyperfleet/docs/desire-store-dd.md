@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-24
+Last Updated: 2026-12-02
 ---
 
 # Desire Store Detailed Design
@@ -569,6 +569,8 @@ This operation intentionally has no target partition. Its permission is separate
 **Status-write limit after recreation:** An old ApplyDesire or DeleteDesire status write can match the version of a recreated record. For example, a status computed at version 1 can mark a recreated DeleteDesire as deleted without processing its deletion. The DeleteDesire controller treats this status as completed and skips the delete ([`deletedesire/controller.go`](https://github.com/openshift-hyperfleet/hyperfleet-applier/blob/f15f3f8630e15fc6f446edc535ccef6f370907e2/internal/controllers/deletedesire/controller.go#L135-L149)). The next poll therefore does not guarantee recovery. The lost-record recovery above does not apply because the record still exists.
 
 **Sweeper read-cleanup limit:** A replacement `ApplyDesire` can retire the confirmed delete and leave its read at the same version. A status write can also revoke the delete's confirmation while leaving the read version unchanged. The existing single-record read delete checks the read version and has no sibling precondition. An authorized owner exemption alone cannot make either case safe. Keep automatic paired-read removal disabled until [the spike's atomic checks](spike-sweeper-orphan-scan.md#races-that-re-reads-do-not-solve) can verify the same confirmed delete at its checked version, the same matching read at its checked version, and absence of a replacement apply in the operation that removes the read. On a failed check, retain the read and re-evaluate before removing either record.
+
+**Sweeper final delete removal.** An Adapter can create a same-target read after the sweeper observes its absence. Before enabling final removal, the store must atomically check that the delete is still confirmed at the inspected version and that the read is still absent when it removes the delete. If a read appeared, retain both records and re-evaluate.
 
 **Alternatives considered:**
 
