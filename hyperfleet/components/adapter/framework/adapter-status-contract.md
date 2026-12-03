@@ -827,7 +827,7 @@ Content-Type: application/json
 ### Success Responses
 
 - `201 Created` - Status upserted successfully (created or updated); the response body carries the stored adapter status
-- `204 No Content` - The update was accepted but **silently discarded**: no state was modified (see the discard rules under [Adapter Status Request Fields](#adapter-status-request-fields)). A `204` is not an error. Most discard conditions are stable for an identical payload — an immediately replayed report that is stale (older generation or older `observed_time` than the recorded one) will be discarded again. The exception is a **future-generation** report: if the resource's generation advances while the report's `observed_time` is still within the acceptance window, replaying the same payload will then be accepted
+- `204 No Content` - The update was accepted but **silently discarded**: no state was modified (see the discard rules under [Adapter Status Request Fields](#adapter-status-request-fields)). A `204` is not an error. Most discard conditions are stable for an identical payload — an immediately replayed report that is stale (older generation or older `observed_time` than the recorded one) will be discarded again. The exception is a **future-generation** report: if the resource's generation advances while the report's `observed_time` is still within the acceptance window, replaying the same payload may then be accepted — provided it also passes the remaining discard rules (notably the stale `observed_time` check against the recorded status, and `Available` not reporting `Unknown` after the first report)
 
 ### Error Responses
 
