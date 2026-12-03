@@ -110,13 +110,18 @@ Adapters **always use PUT** for status reporting:
 
 ### PUT Request (Upsert Adapter Status)
 
-Always PUT the adapter status in this structure:
+Always PUT the adapter status in this structure. **The timestamps in the
+examples throughout this document are illustrative — replace `observed_time`
+(and the `metadata` times) with your current observation time before
+sending**: a report whose `observed_time` is more than 30 minutes in the past
+is rejected with `400` (see the `observed_time` window under
+[Adapter Status Request Fields](#adapter-status-request-fields)).
 
 ```json
 {
   "adapter": "validation",
   "observed_generation": 1,
-  "observed_time": "2025-10-17T12:00:05Z",
+  "observed_time": "2026-12-03T12:00:05Z",
   "conditions": [
     {
       "type": "Available",
@@ -173,7 +178,7 @@ Always PUT the adapter status in this structure:
 
 **Note**: API-managed fields like `created_time`, `last_report_time`, and condition `last_transition_time` are NOT included in the request - they are set by the API automatically.
 
-**Discard rules**: the API silently discards a status update (responding `204 No Content`, see [Response Codes](#response-codes)) when:
+**Discard rules**: these checks run only **after** field validation passes and the resource is resolved — a report with an invalid field (for example, an out-of-window `observed_time`) is rejected with `400` before any discard rule is evaluated. The API silently discards a status update (responding `204 No Content`, see [Response Codes](#response-codes)) when:
 
 - `observed_generation` is greater than the resource's current generation (future), or less than the generation already recorded for this adapter (stale)
 - `observed_time` is zero, or earlier than the observed time already recorded for the same generation
@@ -778,6 +783,9 @@ Content-Type: application/json
 
 ### Example Request
 
+(Replace `observed_time` with your current observation time — see the note
+under [PUT Request](#put-request-upsert-adapter-status).)
+
 ```http
 PUT /api/hyperfleet/v1/clusters/cls-123/statuses HTTP/1.1
 Host: api.hyperfleet.example.com
@@ -787,7 +795,7 @@ Content-Type: application/json
 {
   "adapter": "validation",
   "observed_generation": 1,
-  "observed_time": "2025-10-17T12:00:05Z",
+  "observed_time": "2026-12-03T12:00:05Z",
   "conditions": [
     {
       "type": "Available",
@@ -838,33 +846,29 @@ Content-Type: application/json
 - `500 Internal Server Error` - Server error
 
 **Error body format**: the error responses above (except `405`) use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
-Problem Details, served with `Content-Type: application/problem+json`:
+Problem Details, served with `Content-Type: application/problem+json`. The
+field semantics, the registered problem-type URIs, and the
+`HYPERFLEET-{CATEGORY}-{NUMBER}` code catalog are defined in the
+[Error Model standard](../../../standards/error-model.md) — `type`, `title`,
+and `status` are required, and `errors` entries carry `field`, `message`,
+`constraint`, and optionally the invalid `value`. Example — the
+`observed_generation < 1` rejection (a validation error: the registered
+validation-error problem type and code `HYPERFLEET-VAL-000`; the reason is
+carried in `detail`, and the `errors` array is included **only when the
+server has field-level details**, so this one has none):
 
 ```json
 {
-  "type": "about:blank",
-  "title": "Validation failed",
+  "type": "https://api.hyperfleet.io/errors/validation-error",
+  "title": "Validation Failed",
   "status": 400,
   "detail": "observed_generation must be >= 1",
   "instance": "/api/hyperfleet/v1/clusters/cls-123/statuses",
-  "code": "HYPERFLEET-CAT-101",
-  "timestamp": "2026-12-02T12:00:00Z",
-  "trace_id": "abc123def456",
-  "errors": [
-    {
-      "field": "observed_generation",
-      "message": "must be >= 1",
-      "constraint": "min"
-    }
-  ]
+  "code": "HYPERFLEET-VAL-000",
+  "timestamp": "2026-12-03T12:00:00Z",
+  "trace_id": "abc123def456"
 }
 ```
-
-Fields: `type` and `title` (required), `status`, `detail`, `instance`
-(URI of this occurrence), `code` (machine-readable `HYPERFLEET-CAT-NUM`
-catalog code), `timestamp` (RFC3339), `trace_id` (distributed trace
-correlation), and `errors` — an array of field-level `ValidationError`
-entries (`field`, `message`, `constraint`), present on validation failures.
 
 ---
 
@@ -908,7 +912,7 @@ Report adapter errors with `Health=False` and appropriate error messages.
 
 ### 8. Always Use PUT
 
-Report status with **PUT** only. The API applies [upsert semantics](#upsert-pattern) on the status resource: the first write creates your adapter’s entry if needed; later writes replace that entry (other adapters’ statuses on the same cluster are unchanged). Repeating the same PUT is safe, so **retries after timeouts or `5xx` responses should replay the same request** rather than using a new verb or URL.
+Report status with **PUT** only. The API applies [upsert semantics](#upsert-pattern) on the status resource: the first write creates your adapter’s entry if needed; later writes replace that entry (other adapters’ statuses on the same resource are unchanged). Repeating the same PUT is safe, so **retries after timeouts or `5xx` responses should replay the same request** rather than using a new verb or URL.
 
 - **One URL per resource**: `PUT …/api/hyperfleet/{hyperfleetApiVersion}/{plural}/{id}/statuses` (same path every reconcile; no “create vs update” branch in the adapter; the diagram below shows the clusters example).
 - **No prerequisite GET**: you do not need to read existing status before reporting.
