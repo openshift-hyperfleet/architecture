@@ -1,10 +1,12 @@
 ---
 Status: Active
 Owner: HyperFleet Platform Team
-Last Updated: 2026-11-10
+Last Updated: 2026-12-02
 ---
 
 # 0037 — Human and Machine Identities in E2E Authentication
+
+> **Superseded in part.** The text below is the original decision, kept for history. The `EDGE` and `EDGE+API` modes it describes are superseded by [ADR-0041](0041-mce-alignment.md), which retires the gateway — the API is exposed hub-natively and validates hub-issued tokens itself. The human and machine identity split, the mock OIDC issuer, and the `API` and `NONE` modes remain in force for the E2E suite until the rework.
 
 ## Context
 

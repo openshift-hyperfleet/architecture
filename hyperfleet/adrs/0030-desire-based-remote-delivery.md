@@ -1,10 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-10-15
+Last Updated: 2026-11-26
 ---
 
 # 0030 — Desire-Based Remote Delivery
+
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — the desire store and Applier are retired; delivery is now the transport port's strategy. The ManifestWork objection recorded below inverted once HyperFleet became hub-resident: there is no boundary left to expose. The wrapper-CR and etcd-storage costs are re-accepted in ADR-0041 with the two-channel mitigation.
 
 ## Context
 

@@ -1,10 +1,12 @@
 ---
-Status: Proposed
+Status: Deferred
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-08-12
+Last Updated: 2026-11-26
 ---
 
 # 0019 - Package HyperFleet as a Kubernetes Operator
+
+> **Deferred** — HyperFleet lands as an engine operand of MCE with its own store ([ADR-0041](0041-mce-alignment.md)); partner-facing operator packaging no longer matches a deployment reality. Revisit only if a non-MCE delivery path materializes.
 
 ## Context
 

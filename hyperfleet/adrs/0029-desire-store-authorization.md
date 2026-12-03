@@ -1,10 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-10-08
+Last Updated: 2026-11-26
 ---
 
 # 0029 - Desire Store Authorization
+
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — retired with the desire store.
 
 ## Context
 

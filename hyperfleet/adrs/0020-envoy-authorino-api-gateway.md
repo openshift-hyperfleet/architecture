@@ -1,12 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-05
+Last Updated: 2026-12-02
 ---
 
 # 0020 - Envoy and Authorino as the API Authentication Gateway
 
-> Amended by [ADR-0036](0036-management-cluster-ingress-tls-termination.md) — deployment form only: the hand-managed Envoy deployment is now an Envoy Gateway-managed Envoy. The trust contract this record decides is unchanged.
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — the gateway's internal traffic disappeared with the one-binary rearchitecture, and MCE alignment exposes the API hub-natively instead: a Route and hub OAuth. An earlier amendment ([ADR-0036](0036-management-cluster-ingress-tls-termination.md), deployment form only) is itself now superseded.
 
 ## Context
 

@@ -1,12 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-20
+Last Updated: 2026-12-02
 ---
 
 # 0036 — Management-Cluster Ingress and TLS Termination
 
-> Amended by [ADR-0039](0039-desire-store-gateway-reachability-tls-trust.md) — single-public-listener slice only: the public boundary extends to a second Gateway, the Desire Store gateway. The entry architecture this record decides is otherwise unchanged.
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — the Desire Store gateway half died with desire-based delivery, and the public API entry is now hub-native: a Route on the hub's Router. A private ingress controller on the hub is the parallel infrastructure that record rejects.
 
 ## Context
 
