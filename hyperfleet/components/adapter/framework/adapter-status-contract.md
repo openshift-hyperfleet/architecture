@@ -166,20 +166,26 @@ Always PUT the adapter status in this structure:
 |-------|----------|------|-------------|
 | `adapter` | **YES** | string | Adapter name, non-empty (e.g., "validation", "dns", "placement") |
 | `observed_generation` | **YES** | integer | Resource generation this adapter has reconciled. Must be `>= 1` |
-| `observed_time` | **YES** | timestamp | When adapter observed this resource state (RFC3339, API uses this to set `last_report_time`). Must be at most 5 minutes in the future (clock-skew tolerance) and at most 30 minutes in the past (Sentinel staleness window) |
-| `conditions` | **YES** | array | Condition entries; each needs a non-empty, non-duplicated `type` and a valid `status` |
+| `observed_time` | **YES** | timestamp | When adapter observed this resource state (RFC3339, API uses this to set `last_report_time`). For non-zero values: at most 5 minutes in the future (clock-skew tolerance) and at most 30 minutes in the past (Sentinel staleness window). A zero `observed_time` passes field validation but the update is silently discarded (`204`) — see the discard rules below |
+| `conditions` | **YES** | array | Must include the three mandatory types (Available, Applied, Health) — a missing one is rejected with `400`; each entry needs a non-empty, non-duplicated `type` and a valid `status` |
 | `data` | NO | object | Adapter-specific structured data (optional) |
 | `metadata` | NO | object | Job execution metadata — typed, see [Metadata Field](#metadata-field) |
 
 **Note**: API-managed fields like `created_time`, `last_report_time`, and condition `last_transition_time` are NOT included in the request - they are set by the API automatically.
 
-**Discard rules**: the API silently discards a status update (responding `204 No Content`, see [Response Codes](#response-codes)) when `observed_generation` is greater than the resource's current generation (future), less than the generation already recorded for this adapter (stale), when `observed_time` is zero, or when it is earlier than the observed time already recorded for the same generation. A discarded update does not modify any state.
+**Discard rules**: the API silently discards a status update (responding `204 No Content`, see [Response Codes](#response-codes)) when:
+
+- `observed_generation` is greater than the resource's current generation (future), or less than the generation already recorded for this adapter (stale)
+- `observed_time` is zero, or earlier than the observed time already recorded for the same generation
+- the `Available` condition reports `Unknown` **after the adapter's first report** for the resource. The first report with `Available=Unknown` is exempt — it is accepted and stored, but does not trigger aggregation; subsequent reports with `Available=Unknown` are discarded in full, including any `Finalized=True` condition they carry
+
+A discarded update does not modify any state.
 
 ### Condition Request Fields
 
 | Field | Required | Type | Description |
 |-------|----------|------|-------------|
-| `type` | **YES** | string | Condition type; non-empty and not duplicated within the same request. The framework sends "Available", "Applied", or "Health" |
+| `type` | **YES** | string | Condition type; non-empty and not duplicated within the same request. The API requires the three mandatory types to be present; the framework additionally sends "Finalized" in deletion flows |
 | `status` | **YES** | string | "True", "False", or "Unknown" |
 | `reason` | NO | string | Short reason code (e.g., "JobSucceeded", "PreconditionsNotMet") |
 | `message` | NO | string | Human-readable message |
@@ -190,13 +196,11 @@ Always PUT the adapter status in this structure:
 
 ## Required Conditions
 
-The adapter framework always reports these three conditions, and the
-aggregation logic on the API side builds on them. In deletion flows the
-framework additionally reports [Finalized](#4-finalized). The API itself
-accepts any set of conditions that passes validation (non-empty,
-non-duplicated types; valid `status`) — the trio is a **framework
-convention**, not an API-level schema requirement. Adapters built on the
-framework MUST include all three:
+Every adapter status update **MUST** include these three conditions — the API
+rejects the request with `400 Bad Request` if any of them is missing
+(service-level validation; the handler layer separately enforces format:
+non-empty, non-duplicated types and a valid `status`). In deletion flows the
+framework additionally reports [Finalized](#4-finalized), which is optional.
 
 ### 1. Applied
 
@@ -823,11 +827,11 @@ Content-Type: application/json
 ### Success Responses
 
 - `201 Created` - Status upserted successfully (created or updated); the response body carries the stored adapter status
-- `204 No Content` - The update was accepted but **silently discarded**: no state was modified. This happens when the update is stale or from the future (see the discard rules under [Adapter Status Request Fields](#adapter-status-request-fields)). A `204` is not an error — do not retry the same payload expecting a different result; the discard is deterministic
+- `204 No Content` - The update was accepted but **silently discarded**: no state was modified (see the discard rules under [Adapter Status Request Fields](#adapter-status-request-fields)). A `204` is not an error. Most discard conditions are stable for an identical payload — an immediately replayed report that is stale (older generation or older `observed_time` than the recorded one) will be discarded again. The exception is a **future-generation** report: if the resource's generation advances while the report's `observed_time` is still within the acceptance window, replaying the same payload will then be accepted
 
 ### Error Responses
 
-- `400 Bad Request` - Invalid payload structure or field validation (missing `adapter`, `observed_generation < 1`, invalid condition `status`, duplicated condition `type`, `observed_time` outside the accepted window)
+- `400 Bad Request` - Invalid payload structure or field validation (missing `adapter`, `observed_generation < 1`, missing mandatory condition, invalid condition `status`, duplicated condition `type`, non-zero `observed_time` outside the accepted window). A zero `observed_time` is not a `400` — it is silently discarded with `204` under the discard rules
 - `401 Unauthorized` - Missing or invalid authentication token
 - `404 Not Found` - Resource (or parent, on nested routes) not found
 - `500 Internal Server Error` - Server error
@@ -867,7 +871,7 @@ entries (`field`, `message`, `constraint`), present on validation failures.
 
 ### 1. Always Include All Three Conditions
 
-Every framework-built status update includes the Applied, Available, and Health conditions (the API accepts any valid condition set, but aggregation and dashboards rely on the trio).
+Every status update must include the Applied, Available, and Health conditions — the API rejects the request with `400 Bad Request` if any is missing, and aggregation and dashboards rely on the trio.
 
 ### 2. Use Meaningful Reasons
 
