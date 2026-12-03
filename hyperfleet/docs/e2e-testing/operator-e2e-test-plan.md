@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet QE Team
-Last Updated: 2026-11-30
+Last Updated: 2026-12-03
 ---
 
 # Operator E2E Test Plan
@@ -62,7 +62,7 @@ Scenario placement follows the [Test Placement Strategy](test-placement-strategy
 |---|---|
 | PR | Prow presubmit on the owning repository |
 | nightly | Prow periodic against artifacts built from `main` |
-| RC only | On-demand run against a published release candidate |
+| RC only | On-demand run for each eligible published Operator RC |
 | release gate | Runs against a release candidate before promotion to the stable channel |
 
 ## Test Layers
@@ -88,7 +88,7 @@ Scenario placement follows the [Test Placement Strategy](test-placement-strategy
 | OLM integration and shared nightlies | Follow-up | Qualify classic OLM on demand. Reuse the existing tier nightlies after the OLM cutover in FU6a, FU6b and FU7a. |
 | OLM v1 integration | Deferred | FU9 depends on the HYPERFLEET-1616 Part 2 findings and D1. |
 | Upgrade harness | Demonstrated | One live GKE run used test-only `0.1.0` and `0.2.0-rc1` bundles. G2 and G5 cover release qualification. [Operator PR #268](https://github.com/openshift-hyperfleet/hyperfleet-operator/pull/268) |
-| On-demand upgrade job | Follow-up | Run `rc-olm-upgrade` on demand against published RCs qualified through G2 and G5. D2 and FU7b cover the proposed promotion gate. [Prow PR #89116](https://github.com/openshift/release/pull/89116) |
+| On-demand upgrade job | Configured | `rc-olm-upgrade` runs on demand through Gangway. G2 and G5 cover qualification of published RC pairs. D2 and FU7b cover the proposed promotion gate. [Prow PR #89116](https://github.com/openshift/release/pull/89116) |
 
 The repository-local suite provisions PostgreSQL and RabbitMQ and applies one `cloud-capi` `HyperFleetConfig` in both modes. [Suite](https://github.com/openshift-hyperfleet/hyperfleet-operator/blob/main/test/e2e/e2e_test.go) · [Fixture](https://github.com/openshift-hyperfleet/hyperfleet-operator/blob/main/test/e2e/hyperfleetconfig.yaml)
 
@@ -200,7 +200,7 @@ After the cutover, `tier0-nightly` runs the Operator checks and shared journeys 
 
 ## Upgrade Placement and Cadence
 
-OP-20 reuses the HYPERFLEET-1413 harness. Upgrade CI runs only against release candidates published by Konflux.
+OP-20 reuses the HYPERFLEET-1413 harness. Run upgrade CI for each Operator RC published by Konflux with a supported upgrade path from the previous stable release and a changed API image digest.
 
 **RC qualification.** Run `rc-olm-upgrade` on demand through Gangway on an OpenShift claim. Use the newest stable bundle in the candidate's major and the published RC. Pin both bundles and the catalog by digest, and verify the direct edge from N-1 to N (G2 and G5). If a qualifying pair or its catalog is unavailable, fail qualification and report OP-20 as blocked with the reason.
 
@@ -228,7 +228,7 @@ Supply both bundle digests, the catalog digest, channel, Operator commit, qualif
 If D2 adds the release gate, two further decisions apply.
 
 - **Tier0 follow-on.** The release, Operator and E2E owners decide whether `hyperfleet-e2e` should run tier0 journeys on the retained installation after OP-20, with the prerequisites in FU7b.
-- **Ineligible release pairs.** If a first release or a new major has no eligible predecessor, record why OP-20 cannot run and require the release owner's sign-off to promote. Apply the same policy to unchanged API digests until the same-digest scenarios are qualified.
+- **Ineligible release pairs.** If a first release or a new major has no eligible predecessor, record why OP-20 cannot run and require the release owner's sign-off to promote. Apply the same policy when the API image digest is unchanged.
 
 ## How This Plan Uses Existing Tickets
 
@@ -237,7 +237,7 @@ If D2 adds the release gate, two further decisions apply.
 | [HYPERFLEET-1707](https://redhat.atlassian.net/browse/HYPERFLEET-1707) | Reuse the OpenShift OLM presubmit for the Operator suite. The owner confirmed Kind for local development, including the Kind-only assertions. |
 | [HYPERFLEET-1869](https://redhat.atlassian.net/browse/HYPERFLEET-1869) | Delivered OP-05 and the Sentinel readiness check used in OP-09a. FU8 adds runtime assertions under the Sentinel epic. |
 | [HYPERFLEET-1616](https://redhat.atlassian.net/browse/HYPERFLEET-1616) | The [spike report](../spike-olm-install-testing-prow.md) recommends OpenShift cluster claims for classic OLM, which FU3 uses. FU9 depends on the Part 2 findings and D1 for OLM v1. |
-| [HYPERFLEET-1413](https://redhat.atlassian.net/browse/HYPERFLEET-1413) | Reuse the upgrade harness for OP-20. |
+| [HYPERFLEET-1413](https://redhat.atlassian.net/browse/HYPERFLEET-1413) | Reuse the upgrade harness for OP-20. The ticket owner confirmed that upgrade CI runs for each eligible published Operator RC. |
 | [HYPERFLEET-1895](https://redhat.atlassian.net/browse/HYPERFLEET-1895) | Delivered bundle validation in presubmit. FU5 includes the proposed Scorecard test (OP-21). |
 | [HYPERFLEET-1846](https://redhat.atlassian.net/browse/HYPERFLEET-1846) | Resolved the dependency for Sentinel coverage in OP-05 and OP-09. |
 
@@ -249,7 +249,7 @@ If D2 adds the release gate, two further decisions apply.
 | G2 | A published N-1 to N pair needs a release catalog with both bundle digests and the upgrade edge. [Tag pipeline](https://github.com/openshift-hyperfleet/hyperfleet-operator/blob/main/.tekton/hyperfleet-operator-fbc-tag.yaml) | Supply the release template and plan, then publish the catalog for the qualified pair. | [HYPERFLEET-1773](https://redhat.atlassian.net/browse/HYPERFLEET-1773), [HYPERFLEET-1885](https://redhat.atlassian.net/browse/HYPERFLEET-1885) |
 | G3 | Sentinel cannot trust a custom CA, so a Sentinel to API connection over HTTPS fails on a self-signed certificate | Add custom CA support; then extend OP-16 with a live connection | [HYPERFLEET-1678](https://redhat.atlassian.net/browse/HYPERFLEET-1678) |
 | G4 | OP-08b needs a gateway route. The Helm gateway requires verified HTTPS to the API. [Backend TLS policy](https://github.com/openshift-hyperfleet/hyperfleet-infra/blob/main/helm/hyperfleet-gateway/templates/backendtlspolicy.yaml) | For Helm `EDGE`, configure `spec.api.tls` with a gateway-issued certificate and install the gateway in the Operator namespace once Sentinel supports custom CA trust (G3). For Operator-managed `EDGE+API`, qualify API Wristband validation and Sentinel routing (G6). | [HYPERFLEET-1534](https://redhat.atlassian.net/browse/HYPERFLEET-1534), HYPERFLEET-1678, [HYPERFLEET-1950](https://redhat.atlassian.net/browse/HYPERFLEET-1950) |
-| G5 | The baseline harness expects one owned CRD and the CSV declares two. The original `HyperFleetConfig` must survive the upgrade. [Authentication change](https://github.com/openshift-hyperfleet/hyperfleet-operator/pull/283) · [Artifact checks](https://github.com/openshift-hyperfleet/hyperfleet-operator/blob/main/test/e2e/upgrade/catalog.go) | Include `ManagementClusterRegistration` in validation and the cleanup receipt. Qualify a final N-1 that supports `spec.authentication` and a newer same-major RC. Require different API image digests for the transition case. Qualify same-digest convergence separately in the same harness. | HYPERFLEET-1413 |
+| G5 | The baseline harness expects one owned CRD and the CSV declares two. The original `HyperFleetConfig` must survive the upgrade. [Authentication change](https://github.com/openshift-hyperfleet/hyperfleet-operator/pull/283) · [Artifact checks](https://github.com/openshift-hyperfleet/hyperfleet-operator/blob/main/test/e2e/upgrade/catalog.go) | Include `ManagementClusterRegistration` in validation and the cleanup receipt. Qualify a final N-1 that supports `spec.authentication` and a newer same-major RC. Require different API image digests for OP-20. | HYPERFLEET-1413 |
 | G6 | Operator-managed Sentinels send ServiceAccount tokens as `Bearer`. Direct calls with those tokens fail when the API requires Wristbands. [Sentinel config](https://github.com/openshift-hyperfleet/hyperfleet-operator/blob/main/internal/component/sentinel/config.go) | When enabling API Wristband validation, route Sentinel calls through the gateway with the `ServiceAccount` scheme and allowlist the Operator-created Sentinel ServiceAccounts. [Gateway auth policy](https://github.com/openshift-hyperfleet/hyperfleet-infra/blob/main/helm/hyperfleet-gateway/templates/authconfig.yaml) | HYPERFLEET-1950, HYPERFLEET-1534 |
 
 **Proposed follow-up tickets.** These do not overlap with each other or with the existing tickets.
@@ -284,7 +284,7 @@ If D2 adds the release gate, two further decisions apply.
 | OP-13 | Require replacements with new UIDs by a 2-minute recovery deadline. | The two deletes can enqueue separate reconciles. |
 | OP-14 | Compare the full conditions by type and the operand count. | Reason and message can change with the same `lastTransitionTime`. |
 | OP-15 | Adds OP-15b on integration | Uninstall through OLM is a different failure mode from CR deletion |
-| OP-20 | Test published RCs on demand in place of the seed's weekly cadence | Reuse the HYPERFLEET-1413 harness with published release artifacts. D2 decides whether the result gates promotion |
+| OP-20 | Test each eligible published RC on demand in place of the seed's weekly cadence | Reuse the HYPERFLEET-1413 harness with published release artifacts. D2 decides whether the result gates promotion |
 | OP-21 | Added | HYPERFLEET-1895 hands scorecard to an OLM installation job |
 | OP-22 | Added, `deferred` | OLM v1 needs separate installation evidence from HYPERFLEET-1616 Part 2. D1 sets when this coverage becomes required. |
 
