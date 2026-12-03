@@ -199,19 +199,23 @@ Burst tests (bucket of 2 per Envoy process, 2 replicas):
   descriptor and a burst that draws `mc-02` 429s of its own within a refill
   interval.
 
-**Fail-open hazard:** the verified mechanism is fail-open. With
-`skip_if_absent`, any request that reaches routing without the descriptor —
-because the metadata→header bridge failed, the AuthConfig omitted
-`dynamicMetadata`, or the Lua filter errored — falls into the default
-bucket, which the burst test showed to be **unlimited**. A regression in
-any of those components silently disables all Desire Store rate limiting
-with no signal. **Additional requirement for HYPERFLEET-1829:** the gateway
-must detect or bound the no-descriptor case — either a default catch-all
-bucket with a tight, alerted-on limit, or an alert (metric/log) on requests
-reaching routing without the expected `x-hf-caller-class` header. The
-metadata→header bridge itself (the Lua filter or equivalent) must copy the
-metadata-derived caller class and partition into headers before routing,
-and strip any client-supplied versions.
+**Fail-open hazard:**
+[`skip_if_absent`](https://github.com/envoyproxy/envoy/blob/v1.39.1/api/envoy/config/route/v3/route_components.proto#L2194-L2206)
+omits the missing header's descriptor entry. The burst with no matching
+descriptor used the unlimited default bucket. A request with
+`x-hf-caller-class` and no `x-hf-partition` can still match the caller-class
+bucket while skipping the partition limit.
+
+**Additional requirement for HYPERFLEET-1829:** detect or bound missing required
+headers after the metadata→header bridge. Check `x-hf-caller-class` and, on
+partition-scoped routes, check `x-hf-partition` independently. Use the matched
+route to determine which headers are required. Raise an alert for the missing
+header or apply a bounded fallback even when the other descriptor matches.
+A [default bucket used only when no descriptors match](https://github.com/envoyproxy/envoy/blob/v1.39.1/api/envoy/extensions/filters/http/local_ratelimit/v3/local_rate_limit.proto#L155-L159)
+leaves the class-only case uncovered. Test a desire-record request with only
+`x-hf-caller-class` and verify that the absence of the partition header triggers
+the chosen control. The bridge must copy trusted metadata into headers and
+strip client-supplied versions.
 
 **Environment caveat:** in Envoy v1.39.1's default local rate-limit
 configuration the token bucket is **shared across all workers**, so the
@@ -433,7 +437,6 @@ acceptance criteria:
    v1.39.1's default configuration the local rate-limit bucket is shared
    across workers (per Envoy process), so size buckets for the replica
    count — not N×workers×replicas, and do not divide the intended capacity
-   by the worker count (see 3.4). The mechanism is fail-open:
-   1829 must also detect or bound the no-descriptor case (catch-all bucket
-   or alert on missing `x-hf-caller-class`), since the default bucket is
-   unlimited (see 3.4).
+   by the worker count (see 3.4). HYPERFLEET-1829 must also detect or bound
+   missing caller-class and required partition headers independently, including
+   when the other descriptor still matches (see 3.4).

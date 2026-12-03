@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Team
-Last Updated: 2026-11-16
+Last Updated: 2026-12-02
 ---
 # Spike Report: OLM Install Testing in Prow
 
@@ -172,34 +172,29 @@ Vcluster is a tool for creating and managing virtual Kubernetes clusters — bas
 
 ### Option 5 -- Prow job with configured cluster claim (Recommended)
 
-A Prow job that claims a cluster from an OpenShift CI cluster pool. The pool maintains a set of pre-provisioned OpenShift clusters that idle until claimed; the job claims one, runs the OLM installation and validation on it, and the cluster is destroyed and re-provisioned for the next consumer. Each PR run gets a fresh, real OpenShift cluster without paying provisioning time or managing any infrastructure ourselves.
+The operator presubmit, `ci/prow/presubmits-e2e`, claims an OpenShift 4.22 cluster from the OpenShift CI pool. The `e2e-install` step installs the PR's bundle with OLM and waits for the operator deployment to become available. The `e2e-test` step then runs `make test-e2e-ci`. See the [presubmit configuration](https://github.com/openshift/release/blob/0c36bb2c872e7345c864f47b77867eef0e3627c2/ci-operator/config/openshift-hyperfleet/hyperfleet-operator/openshift-hyperfleet-hyperfleet-operator-main__presubmits.yaml#L32-L70).
 
-Example run: [presubmits-e2e-in-cluster-install](https://prow.ci.openshift.org/view/gs/test-platform-results-public/pr-logs/pull/openshift_release/88745/rehearse-88745-pull-ci-openshift-hyperfleet-hyperfleet-operator-main-presubmits-e2e-in-cluster-install/2122460143546273792)
+Three successful presubmits on December 2, 2026 recorded the following durations. Total elapsed time also includes the remaining builds, pre-test setup and post-test diagnostics.
 
-Timeframe:
-
-1. Building the operator image: 4 minutes
-2. Building the operator bundle: 3 minutes
-3. Claiming a cluster: 0 minutes (cluster is idle in the pool, not provisioned per run)
-4. Running install and validation: 2 minutes
-5. Running post test clean up/gather info: 9 minutes
-
-Total time: ~18 minutes
+| Operator PR (build log) | Source image build | Cluster claim wait | OLM install | E2E tests | CI operator elapsed time |
+| --- | --- | --- | --- | --- | --- |
+| [#345](https://gcs.ci.openshift.org/gcs/test-platform-results-public/pr-logs/pull/openshift-hyperfleet_hyperfleet-operator/345/pull-ci-openshift-hyperfleet-hyperfleet-operator-main-presubmits-e2e/2128162291533746176/build-log.txt) | 1m 37s | 1h 6m 29s | 2m 21s | 5m 38s | 1h 31m 25s |
+| [#347](https://gcs.ci.openshift.org/gcs/test-platform-results-public/pr-logs/pull/openshift-hyperfleet_hyperfleet-operator/347/pull-ci-openshift-hyperfleet-hyperfleet-operator-main-presubmits-e2e/2128183307202990080/build-log.txt) | 1m 39s | 0s | 1m 57s | 6m 46s | 29m 47s |
+| [#360](https://gcs.ci.openshift.org/gcs/test-platform-results-public/pr-logs/pull/openshift-hyperfleet_hyperfleet-operator/360/pull-ci-openshift-hyperfleet-hyperfleet-operator-main-presubmits-e2e/2128177272996237312/build-log.txt) | 1m 27s | 10m 13s | 2m 0s | 4m 24s | 35m 10s |
 
 **Pros:**
 
-- OpenShift cluster per run -- isolation guarantees as Option 1 & 3, but zero provisioning time in the job
+- Each run gets its own OpenShift cluster. The CI platform manages provisioning and cleanup.
 - No HyperFleet-owned infrastructure -- cluster pools are operated by the OpenShift CI platform, so we carry no cloud cost, no cleanup duty, and no single point of failure we have to maintain
 - OLM is preinstalled and managed by the cluster itself -- we test against the OLM version OpenShift actually ships, instead of installing a pinned OLM
 - Tests on the target platform -- HyperFleet will be installed on OpenShift, so exercising the install path on real OpenShift is higher-fidelity than any GKE- or kind-based option
 - Builds a new operator and bundle image on each run -- the test always exercises the PR's code
 - Reuses the existing OpenShift CI/Prow ecosystem we already depend on -- no new tooling (vcluster) or new GCP patterns to learn and maintain
-- Extensible -- the same job can run the hyperfleet-operator E2E suite after installation, and can be pointed at OLM v1 clusters by claiming from a different pool
+- The job exercises the installed operator with the E2E suite.
 
 **Cons:**
 
-- Runtime estimates are not yet measured in an actual Prow job -- the example run above is a rehearsal; real job time needs confirming before we treat ~18 minutes as the baseline
-- Depends on cluster pool capacity and health
+- Runtime depends on cluster pool capacity. Across these three runs, the claim wait ranged from 0s to 1h 6m 29s.
 - Exercises the bundle, but not the release catalog (FBC), channel or default channel resolution that official releases will actually go through
 
 ### Why Option 5 is recommended
@@ -210,13 +205,13 @@ Every other option makes us own some piece of throwaway infrastructure per run (
 
 | Concern               | Option 1 (GKE)            | Option 2/3 (kind)               | Option 4 (vcluster)                  | Option 5 (cluster claim) |
 | --------------------- | ------------------------- | ------------------------------- | ------------------------------------ | ------------------------ |
-| Job time              | \~12-23 min               | \~10-17 min                     | \~11-15 min                          | \~18 min                 |
+| Job time              | \~12-23 min               | \~10-17 min                     | \~11-15 min                          | 29m 47s to 1h 31m 25s (3 presubmits)  |
 | Monthly cost          | \~$117-130                | \~$36-200                       | \~$200-300                           | $0 (platform-operated)   |
 | OLM under test        | Pinned v0.28.0 we install | Pinned v0.28.0 we install       | Pinned v0.28.0 we install            | Shipped by the cluster   |
 | Infrastructure we own | GKE cluster per run       | GCE instance(s), kind lifecycle | Host GKE cluster, vcluster lifecycle | None                     |
 | Cleanup burden        | Per-run teardown          | Stale kind clusters             | Stale virtual clusters               | None (pool reclaims)     |
 
-Option 5's only meaningful trade-offs are the dependency on shared pool capacity and the fact we test the bundle install flow when official releases will rely on the FBC. Regardless, this eliminates infrastructure ownership, spin up time, cleanup, managing, and time difference is relatively the same for us.
+Option 5 depends on shared pool capacity and exercises the bundle install flow. Official releases use the FBC. The other options have runtime estimates. Comparing them with these measurements would require running the same E2E suite. The cluster pool handles provisioning and cleanup.
 
 ## Open Questions
 

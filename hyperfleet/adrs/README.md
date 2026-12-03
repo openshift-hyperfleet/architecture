@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-24
+Last Updated: 2026-12-02
 ---
 
 # Architecture Decision Records (ADRs)
@@ -74,6 +74,8 @@ What did we decide? State it plainly.
 
 ## ADR Index
 
+For sweeper partition enumeration, [ADR-0040](0040-sweeper-partition-enumeration.md#relationship-to-existing-decisions-and-v1) narrows the partition requirements in ADR-0022 and ADR-0029.
+
 | ADR | Title | Status | Date |
 |-----|-------|--------|------|
 | [0001](0001-cloudevents-as-event-format.md) | CloudEvents as the Inter-Component Event Format | Active | 2026-04-15 |
@@ -115,3 +117,4 @@ What did we decide? State it plainly.
 | [0037](0037-e2e-human-and-machine-identities.md) | Human and Machine Identities in E2E Authentication | Active | 2026-11-10 |
 | [0038](0038-gateway-certificate-rotation.md) | Gateway Certificate and Key Rotation | Active | 2026-11-11 |
 | [0039](0039-desire-store-gateway-reachability-tls-trust.md) | Desire Store Gateway Reachability and TLS Trust | Active | 2026-11-24 |
+| [0040](0040-sweeper-partition-enumeration.md) | Sweeper Partition Enumeration from Remaining Desires | Active | 2026-12-02 |
