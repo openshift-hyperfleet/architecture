@@ -13,7 +13,7 @@ Last Updated: 2026-12-01
   - [Status Reporting Endpoint](#status-reporting-endpoint)
   - [Upsert Pattern](#upsert-pattern)
 - [Status Payload Structure](#status-payload-structure)
-  - [PUT Request (Upsert ClusterStatus)](#put-request-upsert-clusterstatus)
+  - [PUT Request (Upsert Adapter Status)](#put-request-upsert-adapter-status)
 - [Required Fields](#required-fields)
   - [Adapter Status Request Fields](#adapter-status-request-fields)
   - [Condition Request Fields](#condition-request-fields)
@@ -56,7 +56,7 @@ Last Updated: 2026-12-01
 
 ## Overview
 
-This document defines the contract between HyperFleet adapters and the HyperFleet API for status reporting. Adapters use this contract to report their progress, state, and outcomes when processing cluster events.
+This document defines the contract between HyperFleet adapters and the HyperFleet API for status reporting. Adapters use this contract to report their progress, state, and outcomes when processing resource events (any entity kind — clusters are the running example throughout).
 
 **Related Documentation:**
 
@@ -93,8 +93,8 @@ Adapters **always use PUT** for status reporting:
 **API Behavior**:
 
 - The HyperFleet API handles the upsert logic server-side
-- If ClusterStatus doesn't exist: API creates it
-- If ClusterStatus exists: API updates the adapter's status within it
+- If no status is recorded for the adapter on the resource: API creates it
+- If one exists: API updates the adapter's status within it
 - Idempotent: Same PUT multiple times = same result
 
 **Adapter Implementation**:
@@ -108,7 +108,7 @@ Adapters **always use PUT** for status reporting:
 
 ## Status Payload Structure
 
-### PUT Request (Upsert ClusterStatus)
+### PUT Request (Upsert Adapter Status)
 
 Always PUT the adapter status in this structure:
 
@@ -152,7 +152,7 @@ Always PUT the adapter status in this structure:
 **Notes**:
 
 - The API will upsert this adapter status (create or update based on adapter name)
-- Other adapter statuses for this cluster are preserved (not affected by this PUT)
+- Other adapter statuses for this resource are preserved (not affected by this PUT)
 - API will set `created_time` and `last_report_time` automatically
 - API will add `last_transition_time` to each condition automatically
 
@@ -834,9 +834,10 @@ Content-Type: application/json
 - `400 Bad Request` - Invalid payload structure or field validation (missing `adapter`, `observed_generation < 1`, missing mandatory condition, invalid condition `status`, duplicated condition `type`, non-zero `observed_time` outside the accepted window). A zero `observed_time` is not a `400` — it is silently discarded with `204` under the discard rules
 - `401 Unauthorized` - Missing or invalid authentication token
 - `404 Not Found` - Resource (or parent, on nested routes) not found
+- `405 Method Not Allowed` - Method not registered for the route (e.g., `POST` on a `/statuses` path); returned by the router as the stdlib plain-text response with an `Allow` header, **not** as Problem Details
 - `500 Internal Server Error` - Server error
 
-**Error body format**: all error responses use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
+**Error body format**: the error responses above (except `405`) use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
 Problem Details, served with `Content-Type: application/problem+json`:
 
 ```json
@@ -909,7 +910,7 @@ Report adapter errors with `Health=False` and appropriate error messages.
 
 Report status with **PUT** only. The API applies [upsert semantics](#upsert-pattern) on the status resource: the first write creates your adapter’s entry if needed; later writes replace that entry (other adapters’ statuses on the same cluster are unchanged). Repeating the same PUT is safe, so **retries after timeouts or `5xx` responses should replay the same request** rather than using a new verb or URL.
 
-- **One URL per cluster**: `PUT …/api/hyperfleet/{hyperfleetApiVersion}/clusters/{clusterId}/statuses` (same path every reconcile; no “create vs update” branch in the adapter).
+- **One URL per resource**: `PUT …/api/hyperfleet/{hyperfleetApiVersion}/{plural}/{id}/statuses` (same path every reconcile; no “create vs update” branch in the adapter; the diagram below shows the clusters example).
 - **No prerequisite GET**: you do not need to read existing status before reporting.
 - **Headers**: `Authorization: Bearer <token>` and `Content-Type: application/json` (see [HTTP Headers](#http-headers)).
 
