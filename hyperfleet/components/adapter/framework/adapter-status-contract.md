@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Adapter Team
-Last Updated: 2025-12-09
+Last Updated: 2026-12-01
 ---
 
 # HyperFleet Adapter Status Contract
@@ -21,6 +21,7 @@ Last Updated: 2025-12-09
   - [1. Applied](#1-applied)
   - [2. Available](#2-available)
   - [3. Health](#3-health)
+  - [4. Finalized](#4-finalized)
 - [Status Reporting Patterns](#status-reporting-patterns)
   - [Pattern 1: Preconditions NOT Met](#pattern-1-preconditions-not-met)
   - [Pattern 2: Resources Created](#pattern-2-resources-created)
@@ -59,8 +60,7 @@ This document defines the contract between HyperFleet adapters and the HyperFlee
 
 **Related Documentation:**
 
-- [Adapter Framework Design](./adapter-frame-design.md) - Framework architecture and workflow
-- `adapter-config-template-MVP.yaml` - Configuration structure
+- [Adapter Framework Design](./adapter-frame-design.md) - Framework architecture and workflow; configuration structure (including `post.parameters.build`)
 - [Status Guide](../../../docs/status-guide.md) - Comprehensive status guide
 
 ---
@@ -69,11 +69,22 @@ This document defines the contract between HyperFleet adapters and the HyperFlee
 
 ### Status Reporting Endpoint
 
-**Base URL**: `{hyperfleetApiBaseUrl}/api/hyperfleet/{hyperfleetApiVersion}/clusters/{clusterId}/statuses`
+Status reporting is not limited to clusters: **every entity kind** in the API's
+resource registry (clusters, nodepools, and any config-driven entity) exposes
+status sub-routes, and a kind-agnostic root endpoint exists for resources
+addressed without a plural:
 
-**Method**:
+- **Per-entity**: `{hyperfleetApiBaseUrl}/api/hyperfleet/{hyperfleetApiVersion}/{plural}/{id}/statuses`
+- **Nested child entities**: `.../{parent_plural}/{parent_id}/{plural}/{id}/statuses` (the API verifies the child belongs to the parent)
+- **Kind-agnostic root**: `.../resources/{id}/statuses` (addresses a resource by ID regardless of kind)
 
-- `PUT` - Upsert ClusterStatus (create or update)
+For clusters specifically, `{plural}` is `clusters`:
+`{hyperfleetApiBaseUrl}/api/hyperfleet/{hyperfleetApiVersion}/clusters/{clusterId}/statuses`
+
+**Methods**:
+
+- `PUT` - Upsert adapter status (create or update)
+- `GET` - List adapter statuses for the resource (paginated)
 
 ### Upsert Pattern
 
@@ -153,20 +164,22 @@ Always PUT the adapter status in this structure:
 
 | Field | Required | Type | Description |
 |-------|----------|------|-------------|
-| `adapter` | **YES** | string | Adapter name (e.g., "validation", "dns", "placement") |
-| `observed_generation` | **YES** | integer | Cluster generation this adapter has reconciled |
-| `observed_time` | **YES** | timestamp | When adapter observed this resource state (RFC3339, API uses this to set `last_report_time`) |
-| `conditions` | **YES** | array | **Minimum 3 conditions** (Available, Applied, Health) |
+| `adapter` | **YES** | string | Adapter name, non-empty (e.g., "validation", "dns", "placement") |
+| `observed_generation` | **YES** | integer | Resource generation this adapter has reconciled. Must be `>= 1` |
+| `observed_time` | **YES** | timestamp | When adapter observed this resource state (RFC3339, API uses this to set `last_report_time`). Must be at most 5 minutes in the future (clock-skew tolerance) and at most 30 minutes in the past (Sentinel staleness window) |
+| `conditions` | **YES** | array | Condition entries; each needs a non-empty, non-duplicated `type` and a valid `status` |
 | `data` | NO | object | Adapter-specific structured data (optional) |
-| `metadata` | NO | object | Additional metadata (optional) |
+| `metadata` | NO | object | Job execution metadata — typed, see [Metadata Field](#metadata-field) |
 
 **Note**: API-managed fields like `created_time`, `last_report_time`, and condition `last_transition_time` are NOT included in the request - they are set by the API automatically.
+
+**Discard rules**: the API silently discards a status update (responding `204 No Content`, see [Response Codes](#response-codes)) when `observed_generation` is greater than the resource's current generation (future), less than the generation already recorded for this adapter (stale), when `observed_time` is zero, or when it is earlier than the observed time already recorded for the same generation. A discarded update does not modify any state.
 
 ### Condition Request Fields
 
 | Field | Required | Type | Description |
 |-------|----------|------|-------------|
-| `type` | **YES** | string | Condition type: "Available", "Applied", or "Health" |
+| `type` | **YES** | string | Condition type; non-empty and not duplicated within the same request. The framework sends "Available", "Applied", or "Health" |
 | `status` | **YES** | string | "True", "False", or "Unknown" |
 | `reason` | NO | string | Short reason code (e.g., "JobSucceeded", "PreconditionsNotMet") |
 | `message` | NO | string | Human-readable message |
@@ -177,7 +190,13 @@ Always PUT the adapter status in this structure:
 
 ## Required Conditions
 
-Every adapter status update **MUST** include these three conditions:
+The adapter framework always reports these three conditions, and the
+aggregation logic on the API side builds on them. In deletion flows the
+framework additionally reports [Finalized](#4-finalized). The API itself
+accepts any set of conditions that passes validation (non-empty,
+non-duplicated types; valid `status`) — the trio is a **framework
+convention**, not an API-level schema requirement. Adapters built on the
+framework MUST include all three:
 
 ### 1. Applied
 
@@ -275,6 +294,50 @@ Every adapter status update **MUST** include these three conditions:
   "status": "True",
   "reason": "AllChecksPass",
   "message": "All health checks passed"
+}
+```
+
+### 4. Finalized
+
+**Purpose**: Has the adapter completed its deletion-lifecycle work for the
+resource? Reported by the framework in deletion flows; meaningful only when
+the API resource has `deleted_time` set.
+
+**Meaning**:
+
+- `True` - The adapter confirmed cleanup: resource-owning adapters report it
+  after their resources are confirmed absent; non-resource-owning adapters
+  report it immediately
+- `False` - Cleanup not confirmed yet — the adapter has not finished its
+  deletion work
+
+**Status Values**:
+
+- `True` - Deletion work complete
+- `False` - Deletion work pending
+- `Unknown` - Deletion state cannot be determined
+
+**API behavior**: the API recomputes the resource's and subresources'
+`Reconciled` condition from adapter `Finalized` statuses, and gates the
+database deletion of the resource on `deleted_time` set plus `Reconciled=True`.
+Until every participating adapter reports `Finalized=True`, the API waits for
+retry/reconciliation. See
+[Adapter Flow Diagrams](./adapter-flow-diagrams.md) for the full deletion
+sequence and the condition truth table.
+
+**Common Reasons**:
+
+- Cleanup confirmed (resources absent after deletion)
+- Cleanup pending (deletion still in progress or not started)
+
+**Example** (in request, deletion flow):
+
+```json
+{
+  "type": "Finalized",
+  "status": "True",
+  "reason": "CleanupConfirmed",
+  "message": "All owned resources confirmed absent"
 }
 ```
 
@@ -575,16 +638,20 @@ The `data` field allows adapters to report structured, adapter-specific informat
 
 ### Metadata Field
 
-The `metadata` field allows adapters to report additional metadata:
+The `metadata` field reports job execution metadata. It is a **typed object**
+defined by the API schema — unknown fields are silently dropped on decode, so
+only the fields below are stored:
 
-**Structure**: Free-form JSON object
+| Field | Type | Description |
+|-------|------|-------------|
+| `attempt` | integer | Attempt number of the Job/workload |
+| `started_time` | timestamp | When the Job/workload started |
+| `completed_time` | timestamp | When the Job/workload completed |
+| `duration` | string | Time taken to execute |
+| `job_name` | string | Name of the Kubernetes Job/workload |
+| `job_namespace` | string | Namespace of the Job/workload |
 
-**Common Fields**:
-
-- `job_name` - Name of Kubernetes Job/workload
-- `executionTime` - Time taken to execute
-- `resourceNames` - Names of created resources
-- `generation` - Generation of resources
+All fields are optional.
 
 **Example**:
 
@@ -592,11 +659,11 @@ The `metadata` field allows adapters to report additional metadata:
 {
   "metadata": {
     "job_name": "validation-cls-123-gen1",
-    "executionTime": "115s",
-    "resourceNames": [
-      "validation-cls-123-gen1",
-      "validation-config-cls-123-gen1"
-    ]
+    "job_namespace": "hyperfleet-system",
+    "attempt": 1,
+    "started_time": "2025-10-17T12:00:05Z",
+    "completed_time": "2025-10-17T12:02:00Z",
+    "duration": "115s"
   }
 }
 ```
@@ -669,7 +736,7 @@ post:
   postActions:
     - type: "api_call"
       method: "PUT"
-      endpoint: "{{ .hyperfleetApiBaseUrl }}/api/{{ .hyperfleetApiVersion }}/clusters/{{ .clusterId }}/statuses"
+      endpoint: "{{ .hyperfleetApiBaseUrl }}/api/hyperfleet/{{ .hyperfleetApiVersion }}/clusters/{{ .clusterId }}/statuses"
       headers:
         - name: "Authorization"
           value: "Bearer {{ .hyperfleetApiToken }}"
@@ -708,7 +775,7 @@ Content-Type: application/json
 ### Example Request
 
 ```http
-PUT /api/v1/clusters/cls-123/statuses HTTP/1.1
+PUT /api/hyperfleet/v1/clusters/cls-123/statuses HTTP/1.1
 Host: api.hyperfleet.example.com
 Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...
 Content-Type: application/json
@@ -755,14 +822,44 @@ Content-Type: application/json
 
 ### Success Responses
 
-- `200 OK` - Status upserted successfully (created or updated)
+- `201 Created` - Status upserted successfully (created or updated); the response body carries the stored adapter status
+- `204 No Content` - The update was accepted but **silently discarded**: no state was modified. This happens when the update is stale or from the future (see the discard rules under [Adapter Status Request Fields](#adapter-status-request-fields)). A `204` is not an error — do not retry the same payload expecting a different result; the discard is deterministic
 
 ### Error Responses
 
-- `400 Bad Request` - Invalid payload structure
+- `400 Bad Request` - Invalid payload structure or field validation (missing `adapter`, `observed_generation < 1`, invalid condition `status`, duplicated condition `type`, `observed_time` outside the accepted window)
 - `401 Unauthorized` - Missing or invalid authentication token
-- `404 Not Found` - Cluster not found
+- `404 Not Found` - Resource (or parent, on nested routes) not found
 - `500 Internal Server Error` - Server error
+
+**Error body format**: all error responses use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
+Problem Details, served with `Content-Type: application/problem+json`:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Validation failed",
+  "status": 400,
+  "detail": "observed_generation must be >= 1",
+  "instance": "/api/hyperfleet/v1/clusters/cls-123/statuses",
+  "code": "HYPERFLEET-CAT-101",
+  "timestamp": "2026-12-02T12:00:00Z",
+  "trace_id": "abc123def456",
+  "errors": [
+    {
+      "field": "observed_generation",
+      "message": "must be >= 1",
+      "constraint": "min"
+    }
+  ]
+}
+```
+
+Fields: `type` and `title` (required), `status`, `detail`, `instance`
+(URI of this occurrence), `code` (machine-readable `HYPERFLEET-CAT-NUM`
+catalog code), `timestamp` (RFC3339), `trace_id` (distributed trace
+correlation), and `errors` — an array of field-level `ValidationError`
+entries (`field`, `message`, `constraint`), present on validation failures.
 
 ---
 
@@ -770,7 +867,7 @@ Content-Type: application/json
 
 ### 1. Always Include All Three Conditions
 
-Every status update must include Applied, Available, and Health conditions.
+Every framework-built status update includes the Applied, Available, and Health conditions (the API accepts any valid condition set, but aggregation and dashboards rely on the trio).
 
 ### 2. Use Meaningful Reasons
 
@@ -793,8 +890,8 @@ Don't send `last_transition_time` or `last_report_time` in requests - the API ma
 
 ### 5. Always Report observed_generation and observed_time
 
-- `observed_generation`: The cluster generation you've reconciled
-- `observed_time`: When you observed the resource state (use current timestamp)
+- `observed_generation`: The resource generation you've reconciled (`>= 1`; the API discards future and stale generations)
+- `observed_time`: When you observed the resource state (use current timestamp; zero or out-of-window values cause the update to be discarded or rejected)
 
 ### 6. Use Data Field for Structured Information
 
@@ -824,7 +921,9 @@ Report status with **PUT** only. The API applies [upsert semantics](#upsert-patt
      |  adapter, observed_generation, observed_time,     |
      |  conditions[], optional data, optional meta       |
      |                                                   |
-     |  200 OK (created or updated)                      |
+     |  201 Created (created or updated)                 |
+     |     — or 204 No Content if silently discarded     |
+     |     (stale/future generation, stale observed_time)|
      |  <----------------------------------------------- |
 ```
 
