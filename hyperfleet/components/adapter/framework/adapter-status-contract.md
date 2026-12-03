@@ -112,10 +112,13 @@ Adapters **always use PUT** for status reporting:
 
 Always PUT the adapter status in this structure. **The timestamps in the
 examples throughout this document are illustrative — replace `observed_time`
-(and the `metadata` times) with your current observation time before
-sending**: a report whose `observed_time` is more than 30 minutes in the past
-is rejected with `400` (see the `observed_time` window under
-[Adapter Status Request Fields](#adapter-status-request-fields)).
+with your current observation time before sending**: a report whose
+`observed_time` is more than 30 minutes in the past is rejected with `400`
+(see the `observed_time` window under
+[Adapter Status Request Fields](#adapter-status-request-fields)). The
+`metadata` times (`started_time`, `completed_time`) are the job's actual
+start and completion times — keep the real values; they are not subject to
+the `observed_time` window.
 
 ```json
 {
