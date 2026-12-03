@@ -93,28 +93,29 @@ For sweeper partition enumeration, [ADR-0040](0040-sweeper-partition-enumeration
 | [0013](0013-force-delete-scope-db-only.md) | Force Delete Scope: Database-Only | Proposed | 2026-05-01 |
 | [0014](0014-konflux-build-and-release.md) | Konflux for Container Image Build and Release | Active | 2026-04-21 |
 | [0015](0015-eventual-consistency-for-read-path.md) | Eventual Consistency for the API Read Path | Active | 2026-05-08 |
-| [0016](0016-helm-oci-distribution.md) | Helm OCI Distribution via Konflux | Active | 2026-05-11 |
+| [0016](0016-helm-oci-distribution.md) | Helm OCI Distribution via Konflux | Superseded | 2026-11-26 |
 | [0017](0017-adapter-error-taxonomy.md) | Selective Message Acknowledgment in Adapters | Active | 2026-05-25 |
 | [0018](0018-e2e-jwt-tls-architecture.md) | E2E JWT/TLS Architecture | Active | 2026-11-10 |
-| [0019](0019-package-hyperfleet-as-operator.md) | Package HyperFleet as a Kubernetes Operator | Proposed | 2026-08-11 |
-| [0020](0020-envoy-authorino-api-gateway.md) | Envoy and Authorino as the API Authentication Gateway | Active | 2026-11-05 |
+| [0019](0019-package-hyperfleet-as-operator.md) | Package HyperFleet as a Kubernetes Operator | Deferred | 2026-11-26 |
+| [0020](0020-envoy-authorino-api-gateway.md) | Envoy and Authorino as the API Authentication Gateway | Superseded | 2026-12-02 |
 | [0021](0021-oci-external-platform.md) | External Platform for the Guest in OCI Hosted Clusters | Active | 2026-09-01 |
-| [0022](0022-api-mediated-desire-store-access.md) | API-Mediated Desire Store Access | Active | 2026-09-10 |
+| [0022](0022-api-mediated-desire-store-access.md) | API-Mediated Desire Store Access | Superseded | 2026-11-26 |
 | [0023](0023-oci-managed-postgresql.md) | OCI Database with PostgreSQL as the Managed Instance for the Oracle Deployment Path | Active | 2026-09-09 |
 | [0024](0024-oke-load-balancer-security-nsg.md) | Dedicated Network Security Group for OKE Load Balancer Traffic | Active | 2026-09-15 |
 | [0025](0025-oci-operand-image-delivery.md) | Image Sourcing and Supply Chain for the OCI Operands | Active | 2026-09-18 |
-| [0026](0026-co-located-service-databases-shared-postgres-isolation.md) | Co-Located Service Databases on Shared Postgres: Isolation Model | Active | 2026-10-01 |
+| [0026](0026-co-located-service-databases-shared-postgres-isolation.md) | Co-Located Service Databases on Shared Postgres: Isolation Model | Active | 2026-12-02 |
 | [0027](0027-tenant-dimension-cardinality.md) | Mixed Tenant Dimension Cardinality: Owner-Inherited Child Tenancy and an Unscoped Referencer Check | Active | 2026-09-30 |
-| [0028](0028-apply-delete-ordering.md) | Serialize Apply Then Delete | Active | 2026-10-05 |
-| [0029](0029-desire-store-authorization.md) | Desire Store Authorization | Active | 2026-10-08 |
-| [0030](0030-desire-based-remote-delivery.md) | Desire-Based Remote Delivery | Active | 2026-10-15 |
+| [0028](0028-apply-delete-ordering.md) | Serialize Apply Then Delete | Superseded | 2026-11-26 |
+| [0029](0029-desire-store-authorization.md) | Desire Store Authorization | Superseded | 2026-11-26 |
+| [0030](0030-desire-based-remote-delivery.md) | Desire-Based Remote Delivery | Superseded | 2026-11-26 |
 | [0031](0031-broker-postgres-event-log.md) | Event Log with Per-Subscription Cursors as the Broker's PostgreSQL Backend | Active | 2026-10-29 |
-| [0032](0032-broker-transport-shared-postgres.md) | The Shared PostgreSQL Instance as the Broker's Transport | Active | 2026-10-29 |
+| [0032](0032-broker-transport-shared-postgres.md) | The Shared PostgreSQL Instance as the Broker's Transport | Active | 2026-12-02 |
 | [0033](0033-postgres-transport-security.md) | PostgreSQL Transport Security: Server Identity Verification for Direct Connections | Active | 2026-11-03 |
-| [0034](0034-gateway-authentication-modes.md) | Gateway Authentication Modes and Wristband Trust | Active | 2026-11-02 |
+| [0034](0034-gateway-authentication-modes.md) | Gateway Authentication Modes and Wristband Trust | Superseded | 2026-12-02 |
 | [0035](0035-e2e-mode-aware-authentication.md) | Mode-Aware E2E Authentication | Active | 2026-11-10 |
-| [0036](0036-management-cluster-ingress-tls-termination.md) | Management-Cluster Ingress and TLS Termination | Active | 2026-11-20 |
-| [0037](0037-e2e-human-and-machine-identities.md) | Human and Machine Identities in E2E Authentication | Active | 2026-11-10 |
-| [0038](0038-gateway-certificate-rotation.md) | Gateway Certificate and Key Rotation | Active | 2026-11-11 |
-| [0039](0039-desire-store-gateway-reachability-tls-trust.md) | Desire Store Gateway Reachability and TLS Trust | Active | 2026-11-24 |
+| [0036](0036-management-cluster-ingress-tls-termination.md) | Management-Cluster Ingress and TLS Termination | Superseded | 2026-12-02 |
+| [0037](0037-e2e-human-and-machine-identities.md) | Human and Machine Identities in E2E Authentication | Active | 2026-12-02 |
+| [0038](0038-gateway-certificate-rotation.md) | Gateway Certificate and Key Rotation | Superseded | 2026-12-02 |
+| [0039](0039-desire-store-gateway-reachability-tls-trust.md) | Desire Store Gateway Reachability and TLS Trust | Superseded | 2026-11-26 |
 | [0040](0040-sweeper-partition-enumeration.md) | Sweeper Partition Enumeration from Remaining Desires | Active | 2026-12-02 |
+| [0041](0041-mce-alignment.md) | MCE Alignment: An Operand That Uses the Platform's Machinery | Active | 2026-12-02 |

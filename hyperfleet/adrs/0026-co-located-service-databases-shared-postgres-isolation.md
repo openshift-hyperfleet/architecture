@@ -1,10 +1,12 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-10-01
+Last Updated: 2026-12-02
 ---
 
 # 0026 — Co-Located Service Databases on Shared Postgres: Isolation Model
+
+> **Amended:** the [ADR-0022](0022-api-mediated-desire-store-access.md) access model this record cites for service-data access is superseded by [ADR-0041](0041-mce-alignment.md) — the desire store it was decided for is retired, and the `desire_store` database is historical. The isolation model this record decides — co-located databases, per-database access rules, no cross-database transactions — applies to the remaining databases unchanged.
 
 ## Context
 
