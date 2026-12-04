@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-12-02
+Last Updated: 2026-12-04
 ---
 
 # Architecture Decision Records (ADRs)
@@ -76,6 +76,8 @@ What did we decide? State it plainly.
 
 For sweeper partition enumeration, [ADR-0040](0040-sweeper-partition-enumeration.md#relationship-to-existing-decisions-and-v1) narrows the partition requirements in ADR-0022 and ADR-0029.
 
+Issuer publication uses ADR-0042 because ADR-0041 was already proposed in [PR #283](https://github.com/openshift-hyperfleet/architecture/pull/283).
+
 | ADR | Title | Status | Date |
 |-----|-------|--------|------|
 | [0001](0001-cloudevents-as-event-format.md) | CloudEvents as the Inter-Component Event Format | Active | 2026-04-15 |
@@ -118,3 +120,4 @@ For sweeper partition enumeration, [ADR-0040](0040-sweeper-partition-enumeration
 | [0038](0038-gateway-certificate-rotation.md) | Gateway Certificate and Key Rotation | Active | 2026-11-11 |
 | [0039](0039-desire-store-gateway-reachability-tls-trust.md) | Desire Store Gateway Reachability and TLS Trust | Active | 2026-11-24 |
 | [0040](0040-sweeper-partition-enumeration.md) | Sweeper Partition Enumeration from Remaining Desires | Active | 2026-12-02 |
+| [0042](0042-management-cluster-issuer-publication.md) | Publish Management-Cluster Issuers at the Hub | Active | 2026-12-04 |

@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-27
+Last Updated: 2026-12-04
 ---
 
 # HyperFleet Glossary
@@ -69,6 +69,7 @@ Definitions for HyperFleet-specific terms, concepts, and abbreviations used acro
 | **Identity-to-Partition Binding** | A Hub-owned record mapping one remote Applier identity to one management-cluster partition. | API, Applier |
 | **Idempotent** | A property of Adapter operations: processing the same event multiple times produces the same result as processing it once. Required because the Message Broker provides at-least-once delivery (events may be delivered more than once). All HyperFleet Adapters must be idempotent. | Adapter Framework, Broker |
 | **Instance Owner** | The party responsible for the PostgreSQL instance on a deployment path; it supplies the connection details and the CA bundle. See: [ADR-0033](../adrs/0033-postgres-transport-security.md) | All |
+| **Issuer publication** | The hub-served HTTPS discovery document and public JSON Web Key Set (JWKS) for one management-cluster registration. The dedicated Desire Store Authorino reads it to verify that issuer's projected tokens. See [ADR-0042](../adrs/0042-management-cluster-issuer-publication.md). | Operator, Infrastructure, Applier |
 | **kubeContent** | The desire content field that carries the rendered Kubernetes manifest the Applier applies to the target cluster, one of the desire's content fields (`owner`, `kubeContent`, `status`, `resource_id`). See: [Desire Identity Spike](spike-desire-identity-ownership.md), [SPIKE: Evaluate Desire Store Transport Overhead](spike-desire-store-transport.md) | Adapter Framework, Applier |
 | **Landing Zone Adapter** | An adapter that performs preparatory provisioning work before other adapters run — creating namespaces, secrets, and ConfigMaps that subsequent adapters depend on. | Adapter Framework |
 | **LastKnownReconciled (Condition)** | A resource-level condition introduced in v1.0.0 that replaces the former `Available` aggregated condition. Represents the last-known reconciled state of the resource, computed from required adapter statuses. Unlike `Reconciled`, this condition preserves the last successful reconciliation state even when adapters are processing a new generation. | API |
