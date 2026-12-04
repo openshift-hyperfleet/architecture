@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet QE Team
-Last Updated: 2026-12-02
+Last Updated: 2026-12-04
 ---
 
 # Desire Store Test Plan
@@ -69,6 +69,7 @@ No planned test exists yet, so every row has the Status `new` or `manual`. The `
 | Environment | Description |
 | --- | --- |
 | `go test` | No database and no cluster. The `hyperfleet-operator` tests also start envtest |
+| writer unit fixture | Registration records, public test keys and isolated ownership state. Runs without a live gateway. |
 | testcontainers | Postgres in a container that the test starts. In Prow, the job needs nested Podman, as the `hyperfleet-api` `integration` job has |
 | helm render | Chart render. No cluster |
 | local kind | kind from `hyperfleet-infra` `make local-up-kind`, with the mock OIDC issuer (`OIDC_ISSUER_MODE=mock`) |
@@ -83,6 +84,7 @@ No planned test exists yet, so every row has the Status `new` or `manual`. The `
 | `make test` | Unit tests in `hyperfleet-desire-store`, `hyperfleet-adapter`, `hyperfleet-applier`, and `hyperfleet-operator`. In `hyperfleet-desire-store`, the target is in the scaffold PR ([`hyperfleet-desire-store` PR #1](https://github.com/openshift-hyperfleet/hyperfleet-desire-store/pull/1)), not on `main` |
 | `make test-integration` | `hyperfleet-desire-store`. The target does not exist yet. [HYPERFLEET-1865] adds the command; `test-integration` is the name that the [Makefile Conventions](../../standards/makefile-conventions.md) standard gives to integration tests |
 | [HYPERFLEET-1893] harness target | `hyperfleet-desire-store`. [HYPERFLEET-1893] adds the target and its name |
+| publication writer tests | [HYPERFLEET-1835] supplies the unit test command with the writer implementation. |
 | gateway checks | `hyperfleet-infra`. Today `make check-gateway-e2e` runs the general gateway checks on local kind. [HYPERFLEET-1829] and [HYPERFLEET-1863] build the Desire Store gateway. [HYPERFLEET-1932] adds the checks and names their target |
 | `make ci-dry-run`, `make validate-desire-delivery` | `hyperfleet-infra`. The `validate` presubmit runs `make ci-dry-run`, which runs `make validate-desire-delivery` |
 | `./bin/hyperfleet-e2e test --label-filter=...` | `hyperfleet-e2e`, after `make build`. The `remote-transport` label does not exist yet; [HYPERFLEET-1864] adds it |
@@ -102,7 +104,7 @@ No planned test exists yet, so every row has the Status `new` or `manual`. The `
 
 - **ISO-1 and ISO-2 are Tier0.** The [HYPERFLEET-1861] seed matrix puts the identity matrix in Tier1. This plan proposes Tier0 for these two rows. Per-cluster isolation is a "Platform guarantee", which is a Tier0 criterion ([README line 31](https://github.com/openshift-hyperfleet/hyperfleet-e2e/blob/5462cc781e1036401b03bf1fdf4931517990a1e0/test-design/README.md#L31)). It is also an acceptance criterion of [HYPERFLEET-1518]. The existing gateway authentication specs are Tier0 too ([`jwt_enforcement.go`](https://github.com/openshift-hyperfleet/hyperfleet-e2e/blob/5462cc781e1036401b03bf1fdf4931517990a1e0/e2e/auth/jwt_enforcement.go#L16), [`multi_issuer.go`](https://github.com/openshift-hyperfleet/hyperfleet-e2e/blob/5462cc781e1036401b03bf1fdf4931517990a1e0/e2e/auth/multi_issuer.go#L18)).
 - **The other identity rows are Tier1.** They test error handling and secondary paths, which is a Tier1 criterion ([README line 64](https://github.com/openshift-hyperfleet/hyperfleet-e2e/blob/5462cc781e1036401b03bf1fdf4931517990a1e0/test-design/README.md#L64)).
-- **REV-3 is Tier1.** It makes only a test-owned mock issuer unreachable. It injects no infrastructure failure.
+- **REV-3 is Tier1.** Use a test-owned source and its per-registration hub publication. Control the source and publication endpoints independently. Keep the shared publication service available to peer registrations.
 - **Disruptive rows are Tier2.** They inject infrastructure failures, which is a Tier2 criterion ([README line 91](https://github.com/openshift-hyperfleet/hyperfleet-e2e/blob/5462cc781e1036401b03bf1fdf4931517990a1e0/test-design/README.md#L91)).
 
 **Gateway checks.** Checks that look only at status codes and response bodies go in `hyperfleet-e2e`: the E2E rows. Checks that read deployment internals go in `hyperfleet-infra`: the Gateway rows. Examples are Envoy logs, an echo upstream, and a NetworkPolicy probe such as [`run_network_policy_probe`](https://github.com/openshift-hyperfleet/hyperfleet-infra/blob/84415e8e65d865b1901304eeecdf6c0f9057fc83/scripts/check-gateway-e2e.sh#L491-L511).
@@ -161,13 +163,14 @@ Each table covers one area of the [HYPERFLEET-1861] criteria. [How to Read](#how
 | ISO-4 | The gateway strips client-supplied identity, caller-class, partition, and `x-wristband` headers, and forwards only the Wristband that Authorino issues. An echo upstream or the Envoy access log shows that the forged values do not reach the upstream | Gateway | local kind | gateway checks | [HYPERFLEET-1829] | new | Remove the header-strip filter |
 | ISO-5 | A pod that is not the gateway cannot open a TCP connection to the Desire Store API. The probe expects a connection timeout, as `run_network_policy_probe` does, not an HTTP status. The API also rejects a request without a Wristband, so an HTTP status does not prove the NetworkPolicy | Gateway | local kind | gateway checks | [HYPERFLEET-1829] | new | Remove the API ingress NetworkPolicy |
 | ISO-6 | The Desire Store Authorino and the general Authorino do not serve each other's AuthConfigs | Deployment | helm render | `make ci-dry-run` | [HYPERFLEET-1863] | new | Remove the shard label selector |
-| ISO-7 | A registration with a duplicate issuer, overlapping signing keys, or a duplicate partition is rejected | Unit | `go test` | `hyperfleet-operator` `make test` | [HYPERFLEET-1832] | new | Skip the uniqueness check |
+| ISO-7 | Admission rejects a registration whose issuer or partition duplicates an existing record visible to the admission policy | Unit | `go test` | `hyperfleet-operator` `make test` | [HYPERFLEET-1832] | new | Skip the issuer or partition comparison |
 | ISO-8 | Startup fails when the partition enforcement configuration is missing | Unit | `go test` | `hyperfleet-desire-store` `make test` | [HYPERFLEET-1825] | new | Start with enforcement off when the configuration is missing |
 | ISO-9 | Only the Desire Store API workload receives the `desire_store_app` credential, and only the migration executor receives `desire_store_migrate`, so a separate migration Job is allowed | Deployment | helm render | `make ci-dry-run` | [HYPERFLEET-1828] | new | Mount the `desire_store_app` Secret in a second workload, or the `desire_store_migrate` Secret outside the migration executor |
 | ISO-10 | Only the Desire Store roles have `CONNECT` on the `desire_store` database, so the other services on the shared instance cannot connect to it | Deployment | deployed hub | Manual, recorded on [HYPERFLEET-1828] | [HYPERFLEET-1828] | manual | Grant `CONNECT` on `desire_store` to the API role |
 | ISO-11 | The operator replaces a binding when its identity or partition changes | Unit | `go test` | `hyperfleet-operator` `make test` | [HYPERFLEET-1831] | new | Keep the old binding when the partition changes |
 | ISO-12 | A partial match of issuer, audience, and subject is denied. Example: the right issuer and subject with the wrong audience | E2E | Prow GKE | `tier1-nightly` | [HYPERFLEET-1833] | new, G1 | Remove the audience check from the binding AuthConfig |
 | ISO-13 | A fleet-scoped caller on the base host authenticates through TokenReview and reaches the API | E2E | Prow GKE | `tier1-nightly` | [HYPERFLEET-1833] | new | Remove TokenReview from the fleet-scoped AuthConfig |
+| ISO-14 | With a duplicate pair already admitted, deliver the newer record's export first. Only the operator-elected record can reserve keys or activate. For independent elected records, the writer rejects a key owned by the other cluster on first import and refresh, including after key retirement or registration deletion. A rejected refresh preserves the last accepted revision. See the [ownership contract](../desire-store-dd.md#import-limits-and-key-ownership). | Unit | writer unit fixture | publication writer tests | [HYPERFLEET-1835] | new | Reserve keys in delivery order or release a thumbprint on deletion |
 
 ### Authenticated Ownership
 
@@ -232,7 +235,7 @@ Each table covers one area of the [HYPERFLEET-1861] criteria. [How to Read](#how
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | REV-1 | Deleting the registration record denies the Applier within 60 seconds on a healthy control plane. The spec polls up to that bound plus a margin that it states | E2E | Prow GKE | `tier1-nightly` | [HYPERFLEET-1833] | new, C6 | Keep the AuthConfig after the record is deleted |
 | REV-2 | The time that stale policy lasts under a stalled watch is measured once | Gateway | Measured by the [Authorino verification spike](../spike-authorino-verification.md#31-revocation-delay-after-binding-authconfig-deletion): stale policy persisted unbounded (~15 min observed) under a silent partition, watch errors surfaced within ~19 s, recovery under 1 s after connectivity returned. No further run required | Recorded in the architecture repository | [HYPERFLEET-1822] | done, C6 | None |
-| REV-3 | An unreachable issuer fails only the partition of that issuer | E2E | Prow GKE | `tier1-nightly` | [HYPERFLEET-1833] | new | Deny every partition when any issuer's key fetch fails |
+| REV-3 | Stage test tokens, publish A and B, then stop source A. Use fresh test bindings so the verifier has to discover both publications. A and B succeed. Withhold only A's published JWKS and present a valid A token signed by a staged, uncached key. A is denied and B succeeds. Restore A's JWKS with the staged key and verify A recovers. | E2E | Prow GKE | `tier1-nightly` | [HYPERFLEET-1833] | new | Resolve keys from source A at request time or deny B when A's publication fails |
 | REV-4 | A token with a lifetime over one hour, or with missing age claims, is denied | E2E | Prow GKE | `tier1-nightly` | [HYPERFLEET-1833] | new, C6, G1 | Remove the age predicate |
 | REV-5 | The rendered partition extraction rejects malformed paths | Unit | `go test` | `hyperfleet-operator` `make test` | [HYPERFLEET-1831] | new, C6 | Extract the partition by segment index |
 
@@ -381,6 +384,7 @@ Each row lists the scenarios that name the ticket in the Owner column. A note in
 | [HYPERFLEET-1831] | ISO-11, REV-5, KEY-3, SWP-3 |
 | [HYPERFLEET-1832] | ISO-7 |
 | [HYPERFLEET-1833] | ISO-1, ISO-2, ISO-12, ISO-13, REV-1, REV-3, REV-4, SWP-3 |
+| [HYPERFLEET-1835] | ISO-14 |
 | [HYPERFLEET-1837] | OWN-2, CAS-4, CAS-5, ERR-1, ERR-4 |
 | [HYPERFLEET-1838] | PAG-2, PAG-3, ERR-2, ERR-4 |
 | [HYPERFLEET-1839] | PAG-4 |
@@ -431,6 +435,7 @@ Each row lists the scenarios that name the ticket in the Owner column. A note in
 [HYPERFLEET-1831]: https://redhat.atlassian.net/browse/HYPERFLEET-1831
 [HYPERFLEET-1832]: https://redhat.atlassian.net/browse/HYPERFLEET-1832
 [HYPERFLEET-1833]: https://redhat.atlassian.net/browse/HYPERFLEET-1833
+[HYPERFLEET-1835]: https://redhat.atlassian.net/browse/HYPERFLEET-1835
 [HYPERFLEET-1837]: https://redhat.atlassian.net/browse/HYPERFLEET-1837
 [HYPERFLEET-1838]: https://redhat.atlassian.net/browse/HYPERFLEET-1838
 [HYPERFLEET-1839]: https://redhat.atlassian.net/browse/HYPERFLEET-1839

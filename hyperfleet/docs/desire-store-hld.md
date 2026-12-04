@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-24
+Last Updated: 2026-12-04
 ---
 
 # Desire Store Architecture Overview
@@ -48,9 +48,8 @@ flowchart LR
         MCISS -.->|"short-lived projected token"| AP
     end
 
-    PUB["Published issuer endpoints (HYPERFLEET-1834)"]
-
     subgraph HUB["Hub trust boundary"]
+        PUB["Per-registration HTTPS discovery and public keys"]
         HISS["Hub Kubernetes service-account JWT issuer"]
         AD["Adapter"]
         GC["Centralized sweeper"]
@@ -72,7 +71,7 @@ flowchart LR
         DS -->|"service database role"| PG
     end
 
-    MCISS -.->|"publish discovery and JWKS"| PUB
+    MCISS -.->|"background import or authenticated registration handoff"| PUB
     GW -.->|"resolve issuer JWKS (cached or refresh)"| PUB
 ```
 
@@ -83,7 +82,7 @@ sequenceDiagram
     participant AP as Remote Applier
     participant ENV as Envoy
     participant AUTH as Authorino
-    participant ISS as Published issuer endpoints
+    participant ISS as Hub issuer publication
     participant API as Desire Store API
     participant PG as Postgres
 
@@ -152,17 +151,15 @@ Use projected Kubernetes service-account JWTs issued by the management cluster. 
 
 ### Key Trust
 
-Use OIDC discovery/JWKS for registered management-cluster issuers. The Hub retrieves public keys, supports key rotation, and requires issuer reachability.
-
-The management-cluster operator must publish the registered issuer's discovery/JWKS endpoint and keep it reachable for key refresh through the issuer-publication mechanism ([HYPERFLEET-1834](https://redhat.atlassian.net/browse/HYPERFLEET-1834)); hub-initiated reachability into management clusters is not assumed. An initial discovery failure denies that issuer's requests without invalidating unrelated AuthConfig entries. A later refresh failure continues with already trusted keys; only requests that need unavailable keys are denied, as defined in the Detailed Design.
+The Hub publishes each registered issuer's discovery document and public keys at a dedicated HTTPS location. It imports keys from a reachable source in the background or receives an authenticated export from the management-cluster operator. Authorino fetches from that hub location and validates the original issuer in the Applier token. Initial discovery failure denies access for that issuer. A later refresh failure denies requests that need unavailable keys, while otherwise valid tokens using already trusted keys can still verify. See [ADR-0042](../adrs/0042-management-cluster-issuer-publication.md) and the [onboarding contract](desire-store-dd.md#issuer-publication-and-onboarding).
 
 Issuer selection must avoid trying unrelated AuthConfig entries for each request. JWKS refresh must be bounded and cancellation-aware to prevent request fan-out across management-cluster issuers.
 
 The high-level issuer, key, and Wristband trust model is defined by [ADR-0029](../adrs/0029-desire-store-authorization.md). The [Detailed Design](desire-store-dd.md#authorization-and-trust) defines the concrete validation configuration, token lifetimes, caching, and revocation behavior.
 
-**Alternative:** Onboarding key registration avoids issuer reachability at request time, but rotations require an explicit update.
+**Alternative:** Authorino could fetch directly from a reachable provider. A provider can rotate in a key before the Hub has checked its ownership across registrations. A private issuer also needs a way to deliver updates when the Hub cannot reach it.
 
-**Trade-off:** The Hub depends on issuer reachability and AuthConfig reconciliation for onboarding and revocation. JWKS and token/Wristband caching may affect verification timing. The gateway must also issue and the API must validate the Wristband consistently.
+**Trade-off:** Onboarding and rotation depend on timely imports, a reachable hub publication and TLS trust on the dedicated Authorino. Changing the advertised signing algorithms requires every serving verifier to reload discovery. The Hub retains key ownership after registration deletion. Revocation depends on AuthConfig reconciliation. The gateway issues the Wristband and the API verifies it.
 
 **Acceptable because:** OIDC discovery supports issuer-managed key rotation, while the signed Wristband gives the API a trusted identity and partition even if the network boundary is bypassed.
 
