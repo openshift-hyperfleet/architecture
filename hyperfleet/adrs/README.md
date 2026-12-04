@@ -76,6 +76,8 @@ What did we decide? State it plainly.
 
 For sweeper partition enumeration, [ADR-0040](0040-sweeper-partition-enumeration.md#relationship-to-existing-decisions-and-v1) narrows the partition requirements in ADR-0022 and ADR-0029.
 
+Issuer publication uses ADR-0042 because ADR-0041 was already proposed in [PR #283](https://github.com/openshift-hyperfleet/architecture/pull/283).
+
 | ADR | Title | Status | Date |
 |-----|-------|--------|------|
 | [0001](0001-cloudevents-as-event-format.md) | CloudEvents as the Inter-Component Event Format | Active | 2026-04-15 |

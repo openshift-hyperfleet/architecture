@@ -4,7 +4,7 @@ Owner: HyperFleet Architecture Team
 Last Updated: 2026-12-04
 ---
 
-# Spike on Management-Cluster Issuer Publication
+# Spike: Management-Cluster Issuer Publication
 
 [HYPERFLEET-1834](https://redhat.atlassian.net/browse/HYPERFLEET-1834) decides how the Desire Store gateway obtains the public keys for a remote Applier's projected Kubernetes service-account token. The [Desire Store epic](https://redhat.atlassian.net/browse/HYPERFLEET-1518) requires that identity to authorize exactly one registered partition.
 

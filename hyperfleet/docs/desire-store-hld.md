@@ -90,9 +90,11 @@ sequenceDiagram
     ENV->>ENV: Strip client identity, caller-class, partition, and x-wristband headers
     ENV->>AUTH: Authorize request
     AUTH->>AUTH: Select per-partition AuthConfig by hostname
-    Note over AUTH, ISS: JWKS may be served from cache - refresh requires the published endpoints to be reachable
-    AUTH->>ISS: Resolve issuer JWKS (cached or refresh)
-    ISS-->>AUTH: Return JWKS or unavailable
+    Note over AUTH, ISS: Authorino uses cached keys when possible. A refresh reads the Hub publication even if the source issuer is offline.
+    opt Cold key lookup or refresh
+        AUTH->>ISS: Fetch published JWKS
+        ISS-->>AUTH: Return JWKS or report failure
+    end
     AUTH->>AUTH: Validate issuer, signature, audience, subject, and token age
     alt Invalid credential
         AUTH-->>ENV: Deny request
