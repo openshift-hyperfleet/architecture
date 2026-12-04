@@ -1,10 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-24
+Last Updated: 2026-11-26
 ---
 
 # 0039 — Desire Store Gateway Reachability and TLS Trust
+
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — retired with the desire store.
 
 ## Context
 

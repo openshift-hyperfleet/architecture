@@ -1,10 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-11
+Last Updated: 2026-12-02
 ---
 
 # 0038 — Gateway Certificate and Key Rotation
+
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — edge certificates are cluster-managed by the hub's Router; the rotation machinery was for the self-managed edge.
 
 ## Context
 

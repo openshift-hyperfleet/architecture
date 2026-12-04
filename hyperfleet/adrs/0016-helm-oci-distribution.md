@@ -1,10 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: Ciaran Roche
-Last Updated: 2026-05-11
+Last Updated: 2026-11-26
 ---
 
 # 0016 — Helm OCI Distribution via Konflux
+
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — the decided deployment modes carry no Helm: the MCE operand ships through the engine slot and the laptop mode runs a binary. Charts remain transition artifacts.
 
 ## Context
 

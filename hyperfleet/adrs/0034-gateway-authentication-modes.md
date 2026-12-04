@@ -1,10 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-11-03
+Last Updated: 2026-12-02
 ---
 
 # 0034 — Gateway Authentication Modes and Wristband Trust
+
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — with the gateway gone, the API validates hub-issued tokens itself; the wristband existed to trust an edge HyperFleet no longer runs.
 
 ## Context
 

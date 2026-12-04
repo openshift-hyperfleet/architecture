@@ -1,10 +1,12 @@
 ---
-Status: Active
+Status: Superseded by ADR-0041
 Owner: HyperFleet Platform Team
-Last Updated: 2026-11-05
+Last Updated: 2026-11-26
 ---
 
 # 0028 — Serialize Apply Then Delete
+
+> **Superseded by [ADR-0041](0041-mce-alignment.md)** — retired with the desire store. Its ordering question — no stale apply may follow a confirmed delete — is re-decided there for the ManifestWork path: consistency within a work is the platform's, and ordering across works belongs to chain sequencing.
 
 ## Context
 
