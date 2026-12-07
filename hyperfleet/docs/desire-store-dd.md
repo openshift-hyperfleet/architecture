@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-12-02
+Last Updated: 2026-12-04
 ---
 
 # Desire Store Detailed Design
@@ -19,6 +19,10 @@ Last Updated: 2026-12-02
   - [Partition Binding](#partition-binding)
   - [Partition Selection](#partition-selection)
   - [Identity Model Coordination](#identity-model-coordination)
+  - [Issuer Publication and Onboarding](#issuer-publication-and-onboarding)
+    - [Publication TLS](#publication-tls)
+    - [Import Limits and Key Ownership](#import-limits-and-key-ownership)
+    - [Onboarding Checks](#onboarding-checks)
   - [Revocation and JWKS Failure Behavior](#revocation-and-jwks-failure-behavior)
   - [Gateway Trust Contract](#gateway-trust-contract)
     - [Wristband Claims and Validation](#wristband-claims-and-validation)
@@ -85,7 +89,7 @@ The selected identity model is defined by [ADR-0029: Desire Store Authorization]
 
 #### Credential Lifecycle
 
-- **Onboarding:** Configure the identity-to-partition mapping in AuthConfig; see [Partition Binding](#partition-binding).
+- **Onboarding:** Create the Hub-owned [partition binding](#partition-binding), [verify the issuer publication](#issuer-publication-and-onboarding), then verify the first authenticated request from the Applier.
 - **Rotation and revocation:** See [Token Lifetime and Revocation Behavior](#token-lifetime-and-revocation-behavior).
 
 #### Token Lifetime and Revocation Behavior
@@ -142,9 +146,45 @@ Every desire-record route addresses the target partition in its path, as the seg
 
 Remote Appliers use the existing [ADR-0020](../adrs/0020-envoy-authorino-api-gateway.md) AuthConfig and gateway model as a new partition-scoped caller. Existing caller behavior remains unchanged.
 
+### Issuer Publication and Onboarding
+
+The Hub serves one discovery base per registration UID. The renderer constructs it from the configured publication Service URL and the UID. At `<base>/.well-known/openid-configuration`, the document retains the exact registered `issuer`, advertises the approved signing algorithms and points `jwks_uri` to the stable HTTPS URL `<base>/keys`.
+
+#### Publication TLS
+
+The Hub deployment provisions the publication Service's serving certificate through cert-manager, including the configured Service hostname in its DNS SANs. It installs the issuing CA's public trust bundle in the dedicated Authorino's outbound trust store before enabling any binding. Preserve the verifier's existing trusted roots. Infrastructure owns this provisioning under [HYPERFLEET-1835](https://redhat.atlassian.net/browse/HYPERFLEET-1835). The Applier receives its gateway CA through the [registration handoff](../adrs/0039-desire-store-gateway-reachability-tls-trust.md#mechanics).
+
+For CA rollover, install both roots and roll the dedicated Authorino until every serving replica has loaded the bundle. Then switch the publication certificate. From each replica's network and trust context, open a fresh TLS connection and fetch discovery and JWKS, verifying the hostname and the chain to the new root. Retire the old root after all replicas pass, roll the updated bundle and repeat the probe. The operator owns the [rolling restart](../adrs/0038-gateway-certificate-rotation.md#decision). The current chart's [mock issuer CA mount](https://github.com/openshift-hyperfleet/hyperfleet-infra/blob/8c95bbc2805fd28a19917cfedff95f6eb4299fad/helm/hyperfleet-gateway/templates/authorino.yaml#L34-L48) is test-only.
+
+#### Import Limits and Key Ownership
+
+| Input | Initial limit | Enforcement |
+|-------|---------------|-------------|
+| Signed export, including its signature and metadata | 256 KiB (262144 bytes) | Bound the intake stream before parsing, including disconnected imports. |
+| Each discovery document and each JWKS | 64 KiB (65536 bytes) each | Bound fetched and exported documents before parsing and check the serialized Hub responses after rewriting. Render `jwt.maxResponseBytes: 65536` for each binding. |
+| Keys in one JWKS | 1–32 inclusive | Stop decoding at the 33rd entry, before computing thumbprints or claiming keys. |
+
+Enforce byte limits on bytes actually read, including decompressed content if compression is accepted. Reject the entire revision on overflow. These initial Hub limits allow two full-size documents plus signing and encoding overhead in an export. Check each source against them at enrollment. A rejected first import leaves the binding inactive. A rejected refresh reports the affected registration and keeps its last accepted revision.
+
+The writer and binding reconciler use the same [registration election](https://github.com/openshift-hyperfleet/hyperfleet-operator/blob/defe1dc1304800a651ccef3878836cf9125372f2/internal/component/desirestore/registrations.go#L36-L71). Concurrent creates can pass admission. Evaluate the complete registration set in creation-time order, breaking ties by name, and skip records whose issuer or partition an earlier elected record holds. A skipped registration can neither reserve keys nor publish. Recheck election eligibility, UID and enrollment generation when committing an import. Commit key ownership and the published revision atomically.
+
+Require an exact source `issuer` and supported asymmetric public signing keys. Check that the accepted key set supports the algorithms published for projected tokens. A change to that algorithm list triggers the [discovery rollout](spike-management-cluster-issuer-publication.md#publication-lifecycle). Reject private or symmetric material and noncanonical encodings. Parse each key according to its type, verify its canonical public representation, then compute its SHA-256 [RFC 7638 thumbprint](https://www.rfc-editor.org/rfc/rfc7638.html#section-7). A different `kid` leaves ownership unchanged.
+
+Keep the thumbprint and its authenticated enrollment owner in Hub storage that survives rotation, registration deletion and verifier cache expiry. A different cluster must enroll fresh keys. To reuse a key on re-registration, the administrator must authenticate the cluster against the previous enrollment's trusted identity and confirm withdrawal of the old binding. Reusing an issuer URL, partition or registration name proves no continuity. Require fresh keys if continuity cannot be established or a key is suspected compromised.
+
+#### Onboarding Checks
+
+1. **Enroll the source.** The Hub administrator creates the registration and authenticates the source. Import a reachable issuer's discovery and JWKS in the background over verified HTTPS from approved destinations. For a private issuer, enroll the publisher's verification key through the authenticated handoff. At enrollment and rotation, the publisher signs the UID, enrollment generation, revision, issuer and both documents. It sends this package outbound over HTTPS or through the disconnected handoff.
+2. **Verify the publication.** After validation and publication, fetch discovery and the advertised JWKS using the dedicated Authorino's DNS, network policy and TLS trust. Check the exact issuer, the per-registration key URL and usable keys. Only then activate the elected binding, with `jwt.issuerUrl` set to the Hub discovery base and `jwt.issuer` set to `spec.issuerURL`. Preserve the registered audience, subject, lifetime and partition checks. Report the failed stage so operators can distinguish source validation, DNS/TLS, discovery, JWKS and binding reconciliation.
+3. **Confirm the first Applier list.** Record the deployed remote Applier completing its first typed list for this enrollment using its projected token and gateway CA. For example, an Apply list with the default page size starts with `GET /api/hyperfleet/desire-store/v1/partitions/{partition}/desires?limit=100&type=apply`. The [client](https://github.com/openshift-hyperfleet/hyperfleet-applier/blob/af51f574ef8bc7068e10acdca0c4aba15ad0d675/pkg/desire/client/list.go#L53-L113) follows pagination and accepts an empty `items` array. A manual `?limit=1` request is a diagnostic only.
+
+Completing step 3 requires the [REST runtime integration](https://redhat.atlassian.net/browse/HYPERFLEET-1839). The [Applier reference](https://github.com/openshift-hyperfleet/hyperfleet-applier/blob/af51f574ef8bc7068e10acdca0c4aba15ad0d675/README.md#L83-L92) records that dependency. In isolation tests, credentials for this partition must be denied on a second test partition.
+
+The [publication spike](spike-management-cluster-issuer-publication.md) records the evidence, handling of rotation and disconnected updates, and implementation handoff. [ADR-0042](../adrs/0042-management-cluster-issuer-publication.md) records the trust boundary.
+
 ### Revocation and JWKS Failure Behavior
 
-The management cluster must publish the registered issuer's discovery and JWKS endpoints through the issuer-publication mechanism ([HYPERFLEET-1834](https://redhat.atlassian.net/browse/HYPERFLEET-1834)) and keep them reachable for key refresh; hub-initiated reachability into management clusters is not assumed.
+Authorino resolves discovery and refreshes signing keys from the Hub publication. A source outage delays new imports. The Applier request path continues to use the last accepted Hub revision.
 
 - Each binding `AuthConfig` contains exactly one issuer configuration, selected by per-partition hostname lookup before authentication (see [AuthConfig Structure and Reconciliation](#authconfig-structure-and-reconciliation)); a request cannot trigger JWKS resolution for an unrelated issuer.
 - JWKS refresh is bounded and canceled when the authorization request no longer needs it.
@@ -214,7 +254,7 @@ A registration record is a Hub-owned custom resource for each registered managem
 - **Created by:** the Hub administrator at management-cluster onboarding, never the management cluster itself; self-registration would let a cluster choose its own partition and issuer trust.
 - **New capability:** the operator does not manage AuthConfigs today; reconciling them from these records is new work for the implementation stories.
 
-The example maps one-to-one to the binding fields in [Partition Binding](#partition-binding); exact Authorino v1beta3 syntax and claim paths are verified at implementation:
+The example uses an illustrative registration UID in the hub-owned discovery URL. The expected token issuer remains the exact value in the [partition binding](#partition-binding).
 
 ```yaml
 apiVersion: authorino.kuadrant.io/v1beta3
@@ -230,8 +270,9 @@ spec:
   authentication:
     "mc-01-applier":
       jwt:
-        issuerUrl: https://issuer.mc-01.example.com
+        issuerUrl: https://issuer-publication.hyperfleet.svc/registrations/4fc87dc0-55e2-4e39-994a-02df39376c6a
         issuer: https://issuer.mc-01.example.com # reject a wrong iss claim at authentication
+        maxResponseBytes: 65536
         audiences:
         - hyperfleet-desire-store
   authorization:
@@ -283,11 +324,11 @@ The Adapter and sweeper have different permissions, enforced from `hf_identity` 
 #### Operator and Gateway Changes
 
 - **Operator, per binding:** reconcile one binding `AuthConfig` per management-cluster registration record:
-  - Create at management-cluster onboarding.
+  - Activate at management-cluster onboarding after [issuer publication and verification](#issuer-publication-and-onboarding).
   - Replace on identity or partition change.
   - Delete on decommission — deleting the CR removes the only issuer configuration that accepts that management cluster's tokens, so delete-CR is revocation; the residual window is defined in [Token Lifetime and Revocation Behavior](#token-lifetime-and-revocation-behavior).
 - **Operator, fleet-scoped:** render and reconcile the base-host `AuthConfig` and its TokenReview subject allowlist, generated from the deployed adapters (each has its own `<name>-hyperfleet-adapter` service account) and the sweeper, as the general gateway's allowlist is.
-- **Operator, registration validation:** reject a registration whose issuer is already claimed by another binding, and reject issuers whose signing keys overlap an existing registration (the main gateway chart already rejects duplicate `issuerUrl` at render, same pattern). With one CR per binding, no request-time component sees two bindings, so issuer uniqueness is what keeps one management cluster's Applier out of another's partition.
+- **Operator, registration validation:** admission checks duplicate issuer URLs and partitions. The writer and reconciler honor the same election when concurrent admissions succeed. The writer enforces [key ownership and import limits](#import-limits-and-key-ownership) before activation and on every refresh.
 - **Operator, keys:** own the shared Wristband signing-key `Secret`s; rotate by putting the new key first in `signingKeyRefs` and retaining the previous key for the retention window ([Signing-Key Rotation and Failure Handling](#signing-key-rotation-and-failure-handling)).
 - **Gateway:** a dedicated Envoy listener for the Desire Store:
   - Serves the base host and the `{partition}.desire-store` wildcard hostnames.
