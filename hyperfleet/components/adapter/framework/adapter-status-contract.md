@@ -60,7 +60,7 @@ This document defines the contract between HyperFleet adapters and the HyperFlee
 
 **Related Documentation:**
 
-- [Adapter Framework Design](./adapter-frame-design.md) - Framework architecture and workflow; configuration structure (including `post.parameters.build`)
+- [Adapter Framework Design](./adapter-frame-design.md) - Framework architecture and workflow; configuration structure (including `post.payloads[].build`)
 - [Status Guide](../../../docs/status-guide.md) - Comprehensive status guide
 
 ---
@@ -686,85 +686,95 @@ All fields are optional.
 
 ### Configuration-Based Status Building
 
-The adapter framework builds status payloads from configuration in `post.parameters.build`:
+The adapter framework builds status payloads from the task config's
+`post.payloads[].build`. Each payload has a `name` and a `build` structure
+that is evaluated and converted to JSON at runtime — the build carries the
+request fields directly (`adapter`, `observed_generation`, `observed_time`)
+plus the `conditions` list: one entry per condition, with a literal `type`
+and CEL expression objects for `status`, `reason`, and `message`, evaluated
+against tracked resources (`resources.*`) and the execution context. The
+optional `data` key holds custom data expressions, which may reference
+external resources from other namespaces.
 
-**Conditions** (from `post.parameters.build.conditions`):
+Post-actions are configured in `post.post_actions`: each has a `name`, an
+optional `when` CEL expression gating execution, and an `api_call` with
+`method`, `url`, `headers`, and `body`.
 
-- `applied` - Expression evaluating if resources are applied
-- `available` - Expression evaluating if workload is available
-- `health` - Expression evaluating adapter health
-
-**Data** (from `post.parameters.build.data`):
-
-- Custom data expressions evaluated against tracked resources
-- May reference external resources from other namespaces
-
-**Example Configuration**:
+**Example Configuration** (mirroring the framework's own task-config test
+data):
 
 ```yaml
 post:
-  parameters:
-    - name: "clusterStatusPayload"
+  payloads:
+    - name: clusterStatusPayload
       build:
+        adapter: '{{ .adapter.name }}'
         conditions:
-          applied:
-            status:
-              expression: |
-                resources.clusterNamespace.status.phase == "Active" &&
-                resources.clusterController.status.conditions[?(@.type=='Available')].status == "True"
-            reason:
-              expression: |
-                resources.clusterController.status.conditions[?(@.type=='Available')].reason ?? "ResourcesCreated"
+          # Applied: resource manifest applied
+          - type: Applied
             message:
               expression: |
-                resources.clusterController.status.conditions[?(@.type=='Available')].message ?? "All Kubernetes resources created successfully"
-          available:
-            status:
-              expression: |
-                resources.clusterController.status.readyReplicas > 0 &&
-                resources.clusterController.status.replicas == resources.clusterController.status.readyReplicas
+                has(resources.clusterConfigMap)
+                  ? "clusterConfigMap manifest applied successfully"
+                  : "clusterConfigMap is pending to be applied"
             reason:
               expression: |
-                resources.clusterController.status.conditions[?(@.type=='Available')].reason ?? "DeploymentReady"
-            message:
-              expression: |
-                resources.clusterController.status.conditions[?(@.type=='Available')].message ?? "Deployment is available"
-          health:
+                has(resources.clusterConfigMap.metadata.resourceVersion)
+                  ? "ConfigMapApplied"
+                  : "ConfigMapPending"
             status:
               expression: |
-                (resources.clusterController.status.conditions[?(@.type=='ReplicaFailure')].status ?? "False") != "True" &&
-                (resources.clusterController.status.unavailableReplicas ?? 0) < 1
-            reason:
-              expression: |
-                resources.clusterController.status.conditions[?(@.type=='ReplicaFailure')].reason ?? "AllChecksPass"
+                has(resources.clusterConfigMap.metadata.resourceVersion) ? "True" : "False"
+          # Available: resource ready
+          - type: Available
             message:
               expression: |
-                resources.clusterController.status.conditions[?(@.type=='ReplicaFailure')].message ?? "All health checks passed"
-        data:
-          recordCreated:
-            expression: |
-              resources.exampleResource.status.value != nil
-            description: "Example resource must exist"
-  postActions:
-    - type: "api_call"
-      method: "PUT"
-      endpoint: "{{ .hyperfleetApiBaseUrl }}/api/hyperfleet/{{ .hyperfleetApiVersion }}/clusters/{{ .clusterId }}/statuses"
-      headers:
-        - name: "Authorization"
-          value: "Bearer {{ .hyperfleetApiToken }}"
-        - name: "Content-Type"
-          value: "application/json"
-      body: "{{ .clusterStatusPayload }}"
+                has(resources.clusterConfigMap.metadata.resourceVersion)
+                  ? "clusterConfigMap has been created"
+                  : "clusterConfigMap is not yet available"
+            reason:
+              expression: |
+                has(resources.clusterConfigMap.metadata.resourceVersion) ? "ConfigMapAvailable" : "ConfigMapPending"
+            status:
+              expression: |
+                has(resources.clusterConfigMap.metadata.resourceVersion) ? "True" : "False"
+          # Health: adapter execution status (runtime)
+          - type: Health
+            message:
+              expression: |
+                adapter.?errorMessage.orValue("") != "" ? adapter.?errorMessage.orValue("") : "All adapter operations in progress or completed successfully"
+            reason:
+              expression: |
+                adapter.?errorReason.orValue("") != "" ? adapter.?errorReason.orValue("") : "Healthy"
+            status:
+              expression: |
+                adapter.?executionStatus.orValue("") == "success" ? "True" : "False"
+        observed_generation:
+          expression: generation
+        observed_time: '{{ now | date "2006-01-02T15:04:05Z07:00" }}'
+  post_actions:
+    - name: updateStatus
+      when:
+        expression: "!adapter.resourcesSkipped"
+      api_call:
+        method: PUT
+        url: '{{ .hyperfleetApiBaseUrl }}/api/hyperfleet/{{ .hyperfleetApiVersion }}/clusters/{{ .clusterId }}/statuses'
+        headers:
+          - name: Authorization
+            value: 'Bearer {{ .hyperfleetApiToken }}'
+          - name: Content-Type
+            value: application/json
+        body: '{{ .clusterStatusPayload }}'
 ```
 
 ### Status Evaluation Flow
 
 1. **Discover Tracked Resources**: Use `track.discovery` rules to find resources
 2. **Build Variables Map**: Include `resources.*`, `externalResources.*`, parameters
-3. **Evaluate Conditions**: Evaluate CEL expressions for applied, available, health
+3. **Evaluate Conditions**: Evaluate each condition entry's CEL expressions (`status`, `reason`, `message`)
 4. **Evaluate Data**: Evaluate CEL expressions for custom data fields
 5. **Build Payload**: Construct status payload with conditions and data
-6. **Execute PostActions**: PUT to HyperFleet API endpoint
+6. **Execute Post-Actions**: PUT to HyperFleet API endpoint (gated by the action's `when` expression, when set)
 
 ---
 
