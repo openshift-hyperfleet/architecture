@@ -16,7 +16,7 @@ HyperFleet has one authentication model, formerly named `EDGE+API`:
 
 - All API traffic passes through Envoy, which strips the identity and tenant headers the API trusts.
 - Authorino authenticates every caller and issues a Wristband. Service account callers pass Kubernetes TokenReview and the machine allow-list; the authorization scheme selects the authentication method.
-- The API validates the Wristband's issuer, audience, signature and required expiration, takes caller identity from `sub`, tenant context from configured claims, and the system-caller bypass from `hf_system`. It ignores unsigned identity and tenant headers.
+- The API validates the Wristband's issuer, audience, signature and required expiration, takes caller identity and tenant context from configured claims.
 - Internal gateway hops use server TLS, not mTLS.
 
 No deployment selects an authentication mode. There is no unauthenticated, API-only or edge-only path for API traffic. The unauthenticated ACME solver route on the HTTP listener ([ADR-0036](0036-management-cluster-ingress-tls-termination.md)) is not API traffic.
