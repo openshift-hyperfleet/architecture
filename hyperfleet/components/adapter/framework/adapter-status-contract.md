@@ -110,11 +110,13 @@ Adapters **always use PUT** for status reporting:
 
 ### PUT Request (Upsert Adapter Status)
 
-Always PUT the adapter status in this structure. **The timestamps in the
-examples throughout this document are illustrative — replace `observed_time`
-with your current observation time before sending**: a report whose
-`observed_time` is more than 30 minutes in the past is rejected with `400`
-(see the `observed_time` window under
+Always PUT the adapter status in this structure. **The adapter sets
+`observed_time` to when it observed the resource (`{{ now }}` in the task
+config — see [Framework Integration](#framework-integration)); the example
+timestamps in this document are fixed, so a report sent by hand (for
+example, one of the payloads below sent with curl) must use the current
+time**, because a report whose `observed_time` is more than 30 minutes in
+the past is rejected with `400` (see the `observed_time` window under
 [Adapter Status Request Fields](#adapter-status-request-fields)). The
 `metadata` times (`started_time`, `completed_time`) are the job's actual
 start and completion times — keep the real values; they are not subject to
@@ -174,17 +176,17 @@ the `observed_time` window.
 |-------|----------|------|-------------|
 | `adapter` | **YES** | string | Adapter name, non-empty (e.g., "validation", "dns", "placement") |
 | `observed_generation` | **YES** | integer | Resource generation this adapter has reconciled. Must be `>= 1` |
-| `observed_time` | **YES** | timestamp | When adapter observed this resource state (RFC3339, API uses this to set `last_report_time`). For non-zero values: at most 5 minutes in the future (clock-skew tolerance) and at most 30 minutes in the past (Sentinel staleness window). A zero `observed_time` passes field validation but the update is silently discarded (`204`) — see the discard rules below |
+| `observed_time` | **YES** | timestamp | When adapter observed this resource state (RFC3339, API uses this to set `last_report_time`). For non-zero values: at most 5 minutes in the future (clock-skew tolerance) and at most 30 minutes in the past (Sentinel staleness window). A zero or missing `observed_time` is accepted and stamped with the server's current time |
 | `conditions` | **YES** | array | Must include the three mandatory types (Available, Applied, Health) — a missing one is rejected with `400`; each entry needs a non-empty, non-duplicated `type` and a valid `status` |
 | `data` | NO | object | Adapter-specific structured data (optional) |
 | `metadata` | NO | object | Job execution metadata — typed, see [Metadata Field](#metadata-field) |
 
 **Note**: API-managed fields like `created_time`, `last_report_time`, and condition `last_transition_time` are NOT included in the request - they are set by the API automatically.
 
-**Discard rules**: these checks run only **after** field validation passes and the resource is resolved — a report with an invalid field (for example, an out-of-window `observed_time`) is rejected with `400` before any discard rule is evaluated. The API silently discards a status update (responding `204 No Content`, see [Response Codes](#response-codes)) when:
+**Discard rules**: these checks run only **after** field validation passes and the resource is resolved — a report with an invalid field (for example, an out-of-window `observed_time`) is rejected with `400` before any discard rule is evaluated. One exception: the missing-mandatory-condition check is service-level and runs **after** the generation and `observed_time` discards (see [Required Conditions](#required-conditions)) — a stale or future report that is also missing a mandatory condition gets `204`, not `400`. The API silently discards a status update (responding `204 No Content`, see [Response Codes](#response-codes)) when:
 
 - `observed_generation` is greater than the resource's current generation (future), or less than the generation already recorded for this adapter (stale)
-- `observed_time` is zero, or earlier than the observed time already recorded for the same generation
+- `observed_time` is earlier than the observed time already recorded for the same generation
 - the `Available` condition reports `Unknown` **after the adapter's first report** for the resource. The first report with `Available=Unknown` is exempt — it is accepted and stored, but does not trigger aggregation; subsequent reports with `Available=Unknown` are discarded in full, including any `Finalized=True` condition they carry
 
 A discarded update does not modify any state.
@@ -193,7 +195,7 @@ A discarded update does not modify any state.
 
 | Field | Required | Type | Description |
 |-------|----------|------|-------------|
-| `type` | **YES** | string | Condition type; non-empty and not duplicated within the same request. The API requires the three mandatory types to be present; the framework additionally sends "Finalized" in deletion flows |
+| `type` | **YES** | string | Condition type; non-empty and not duplicated within the same request. The API requires the three mandatory types to be present; the framework always includes "Finalized" in its reports |
 | `status` | **YES** | string | "True", "False", or "Unknown" |
 | `reason` | NO | string | Short reason code (e.g., "JobSucceeded", "PreconditionsNotMet") |
 | `message` | NO | string | Human-readable message |
@@ -204,11 +206,14 @@ A discarded update does not modify any state.
 
 ## Required Conditions
 
-Every adapter status update **MUST** include these three conditions — the API
-rejects the request with `400 Bad Request` if any of them is missing
+Every adapter status update **MUST** include these three conditions — if any
+is missing, the API rejects the request with `400 Bad Request`
 (service-level validation; the handler layer separately enforces format:
-non-empty, non-duplicated types and a valid `status`). In deletion flows the
-framework additionally reports [Finalized](#4-finalized), which is optional.
+non-empty, non-duplicated types and a valid `status`). This check runs
+**after** the generation and `observed_time` discard rules, so a report that
+is discarded as stale or future never reaches it and gets `204` instead.
+The framework additionally reports [Finalized](#4-finalized) on every
+update (it is optional in the API's schema).
 
 ### 1. Applied
 
@@ -312,8 +317,9 @@ framework additionally reports [Finalized](#4-finalized), which is optional.
 ### 4. Finalized
 
 **Purpose**: Has the adapter completed its deletion-lifecycle work for the
-resource? Reported by the framework in deletion flows; meaningful only when
-the API resource has `deleted_time` set.
+resource? Reported by the framework on **every** report (`False` outside
+deletion); the API reads it only when the resource has `deleted_time` set —
+until then it is ignored.
 
 **Meaning**:
 
@@ -332,7 +338,8 @@ the API resource has `deleted_time` set.
 **API behavior**: the API recomputes the resource's and subresources'
 `Reconciled` condition from adapter `Finalized` statuses, and gates the
 database deletion of the resource on `deleted_time` set plus `Reconciled=True`.
-Until every participating adapter reports `Finalized=True`, the API waits for
+Until every adapter in the resource's `required_adapters` reports
+`Finalized=True`, the API waits for
 retry/reconciliation. See
 [Adapter Flow Diagrams](./adapter-flow-diagrams.md) for the full deletion
 sequence and the condition truth table.
@@ -852,11 +859,13 @@ Content-Type: application/json
 
 ### Error Responses
 
-- `400 Bad Request` - Invalid payload structure or field validation (missing `adapter`, `observed_generation < 1`, missing mandatory condition, invalid condition `status`, duplicated condition `type`, non-zero `observed_time` outside the accepted window). A zero `observed_time` is not a `400` — it is silently discarded with `204` under the discard rules
+- `400 Bad Request` - Invalid payload structure or field validation (missing `adapter`, `observed_generation < 1`, missing mandatory condition, invalid condition `status`, duplicated condition `type`, non-zero `observed_time` outside the accepted window). A zero or missing `observed_time` is not a `400` — it is accepted and stamped with the server's current time
 - `401 Unauthorized` - Missing or invalid authentication token
 - `404 Not Found` - Resource (or parent, on nested routes) not found
 - `405 Method Not Allowed` - Method not registered for the route (e.g., `POST` on a `/statuses` path); returned by the router as the stdlib plain-text response with an `Allow` header, **not** as Problem Details
+- `409 Conflict` - The upsert hit the unique constraint on concurrent reports for the same adapter; replaying the same `PUT` resolves it — the winning entry now exists, so the retry takes the update path
 - `500 Internal Server Error` - Server error
+- `503 Service Unavailable` - Database connection unavailable; this is the error an adapter should retry — replay the same `PUT` (see [Best Practice 8](#8-always-use-put))
 
 **Error body format**: the error responses above (except `405`) use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
 Problem Details, served with `Content-Type: application/problem+json`. The
@@ -889,7 +898,7 @@ server has field-level details**, so this one has none):
 
 ### 1. Always Include All Three Conditions
 
-Every status update must include the Applied, Available, and Health conditions — the API rejects the request with `400 Bad Request` if any is missing, and aggregation and dashboards rely on the trio.
+Every status update must include the Applied, Available, and Health conditions — the API rejects the request with `400 Bad Request` if any is missing (unless the report is discarded first as stale or future, which returns `204`), and aggregation and dashboards rely on the trio.
 
 ### 2. Use Meaningful Reasons
 
@@ -913,7 +922,7 @@ Don't send `last_transition_time` or `last_report_time` in requests - the API ma
 ### 5. Always Report observed_generation and observed_time
 
 - `observed_generation`: The resource generation you've reconciled (`>= 1`; the API discards future and stale generations)
-- `observed_time`: When you observed the resource state (use current timestamp; zero or out-of-window values cause the update to be discarded or rejected)
+- `observed_time`: When you observed the resource state (use current timestamp; zero or missing gets the server's time, out-of-window values are rejected)
 
 ### 6. Use Data Field for Structured Information
 
@@ -925,7 +934,7 @@ Report adapter errors with `Health=False` and appropriate error messages.
 
 ### 8. Always Use PUT
 
-Report status with **PUT** only. The API applies [upsert semantics](#upsert-pattern) on the status resource: the first write creates your adapter’s entry if needed; later writes replace that entry (other adapters’ statuses on the same resource are unchanged). Repeating the same PUT is safe, so **retries after timeouts or `5xx` responses should replay the same request** rather than using a new verb or URL.
+Report status with **PUT** only. The API applies [upsert semantics](#upsert-pattern) on the status resource: the first write creates your adapter’s entry if needed; later writes replace that entry (other adapters’ statuses on the same resource are unchanged). Repeating the same PUT is safe, so **retries after timeouts or `5xx` responses should replay the same request** rather than using a new verb or URL — with one caveat: a replay keeps the original `observed_time`, so a retry more than 30 minutes later gets `400` (see the `observed_time` window under [Adapter Status Request Fields](#adapter-status-request-fields)); a late retry must rebuild the payload with a fresh `observed_time`. Framework-built reports do this automatically — `{{ now }}` is evaluated on each attempt.
 
 - **One URL per resource**: `PUT …/api/hyperfleet/{hyperfleetApiVersion}/{plural}/{id}/statuses` (same path every reconcile; no “create vs update” branch in the adapter; the diagram below shows the clusters example).
 - **No prerequisite GET**: you do not need to read existing status before reporting.
