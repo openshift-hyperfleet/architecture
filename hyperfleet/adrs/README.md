@@ -78,6 +78,8 @@ For sweeper partition enumeration, [ADR-0040](0040-sweeper-partition-enumeration
 
 Issuer publication uses ADR-0042 because ADR-0041 was already proposed in [PR #283](https://github.com/openshift-hyperfleet/architecture/pull/283).
 
+Gateway image sourcing uses ADR-0044 because ADR-0043 was already proposed in [PR #281](https://github.com/openshift-hyperfleet/architecture/pull/281).
+
 | ADR | Title | Status | Date |
 |-----|-------|--------|------|
 | [0001](0001-cloudevents-as-event-format.md) | CloudEvents as the Inter-Component Event Format | Active | 2026-04-15 |
@@ -121,3 +123,4 @@ Issuer publication uses ADR-0042 because ADR-0041 was already proposed in [PR #2
 | [0039](0039-desire-store-gateway-reachability-tls-trust.md) | Desire Store Gateway Reachability and TLS Trust | Active | 2026-11-24 |
 | [0040](0040-sweeper-partition-enumeration.md) | Sweeper Partition Enumeration from Remaining Desires | Active | 2026-12-02 |
 | [0042](0042-management-cluster-issuer-publication.md) | Publish Management-Cluster Issuers at the Hub | Active | 2026-12-04 |
+| [0044](0044-gateway-operand-image-sourcing.md) | Gateway Operand Images from Red Hat Sources | Proposed | 2026-12-10 |
