@@ -261,7 +261,31 @@ Red Hat Connectivity Link (RHCL) is the Red Hat build of Kuadrant. It does not r
 | Rate limits run in Limitador, a shared global service. The Desire Store design set a shared global limiter aside because it adds a distributed dependency. | [Desire Store HLD](desire-store-hld.md) |
 | Kuadrant places all rate limits of a route either after authorization, when any limit reads auth data, or before it. A pre-authorization limit by client IP and a post-authorization limit by caller class cannot both apply to one route. The Envoy Gateway and Istio reconcilers share this rule. | [`envoy_gateway_extension_reconciler.go:490-501`](https://github.com/Kuadrant/kuadrant-operator/blob/b9ed8ba6a584/internal/controller/envoy_gateway_extension_reconciler.go#L490-L501), [`istio_extension_reconciler.go:513-524`](https://github.com/Kuadrant/kuadrant-operator/blob/b9ed8ba6a584/internal/controller/istio_extension_reconciler.go#L513-L524) |
 
-Upstream Kuadrant can also drive Envoy Gateway, but RHCL documents only OSSM as a provider, and Envoy Gateway would still have no Red Hat image. This spike did not check whether RHCL can return the HyperFleet 429 body or strip headers before authorization.
+Upstream Kuadrant can also drive Envoy Gateway, but RHCL documents only OSSM as a provider, and Envoy Gateway would still have no Red Hat image. This spike did not check whether RHCL can return the HyperFleet 429 body or strip headers before authorization. A later prototype checked both; see the next section.
+
+### Prototype of Option B with Kuadrant
+
+A prototype in a fork of `hyperfleet-infra` replaced Envoy Gateway with Istio 1.31.4 (installed by the upstream Sail operator) and Kuadrant 1.6.1, on kind. Istio deploys the Envoy of each `Gateway`. Kuadrant's Wasm shim calls Authorino for authentication and Limitador for the after-authorization limit. The three variants differ only in what Kuadrant cannot express:
+
+| Variant | Header stripping and before-authorization limit | 429 body and `Retry-After` |
+|---------|-------------------------------------------------|----------------------------|
+| [`EnvoyFilter`](https://github.com/Ruclo/hyperfleet-infra/tree/a88eec6ca624344449fc2ec2803124af72d3e7a6) | `EnvoyFilter` at the front of the HTTP filter chain | Local reply mapper in the same `EnvoyFilter` |
+| [`WasmPlugin`](https://github.com/Ruclo/hyperfleet-infra/tree/f34e6bf7ea39594cee5e7c765fd9d0ba343e8b34) | HyperFleet Go Wasm module in the `AUTHN` phase, served from a `busybox` image | The same module |
+| [Native](https://github.com/Ruclo/hyperfleet-infra/tree/09c77801ef6bf40e5326ba89a248e8fd7d8db8b2) | No stripping: Authorino always sets every identity and tenant header, empty when the claim is absent. No before-authorization limit. | Not changed |
+
+Its author reports that the `EnvoyFilter` and native variants passed `check-gateway-e2e.sh`. The findings correct two rows above:
+
+- Setting every header unconditionally closes the forged-header gap of [Stripping in Authorino instead](#option-b-openshift-service-mesh-3) for the headers that Authorino sets. The contract changes from strip to overwrite.
+- The `EnvoyFilter` variant combines a local before-authorization limit with Limitador after authorization, so the Kuadrant ordering rule does not block the two layers.
+
+Limits of the prototype:
+
+- All images are upstream (`quay.io/sail-dev/`, `quay.io/kuadrant/`). No run used OSSM or RHCL images, OpenShift or OKE.
+- It installs the experimental Gateway API v1.6.1 CRDs and enables Istio's alpha API for `HTTPRoute` retry. OpenShift ships standard-channel CRDs without that field.
+- Retries cover status codes only, with no `reset` trigger. The gRPC call to Authorino is not TLS.
+- The chart template tests in `validate-authorino.sh` were deleted and not ported.
+
+It does not change the recommendation: RHCL supports only OpenShift, and HyperFleet also needs the gateway on OKE.
 
 ## Cost and Risk Comparison
 
