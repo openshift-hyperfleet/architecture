@@ -335,12 +335,14 @@ until then it is ignored.
 - `False` - Deletion work pending
 - `Unknown` - Deletion state cannot be determined
 
-**API behavior**: the API recomputes the resource's and subresources'
-`Reconciled` condition from adapter `Finalized` statuses, and gates the
-database deletion of the resource on `deleted_time` set plus `Reconciled=True`.
-Until every adapter in the resource's `required_adapters` reports
-`Finalized=True`, the API waits for
-retry/reconciliation. See
+**API behavior**: the API recomputes the **reported resource's** `Reconciled`
+condition from its adapters' `Finalized` statuses — a child resource's
+`Reconciled` is only ever recomputed from the child's own reports — and gates
+the database deletion of the resource on `deleted_time` set plus
+`Reconciled=True`. While child resources remain under a deleting resource,
+they keep its `Reconciled` `False` until they are gone. Until every adapter
+in the resource's `required_adapters` reports `Finalized=True`, the API waits
+for retry/reconciliation. See
 [Adapter Flow Diagrams](./adapter-flow-diagrams.md) for the full deletion
 sequence and the condition truth table.
 
@@ -934,7 +936,7 @@ Report adapter errors with `Health=False` and appropriate error messages.
 
 ### 8. Always Use PUT
 
-Report status with **PUT** only. The API applies [upsert semantics](#upsert-pattern) on the status resource: the first write creates your adapter’s entry if needed; later writes replace that entry (other adapters’ statuses on the same resource are unchanged). Repeating the same PUT is safe, so **retries after timeouts or `5xx` responses should replay the same request** rather than using a new verb or URL — with one caveat: a replay keeps the original `observed_time`, so a retry more than 30 minutes later gets `400` (see the `observed_time` window under [Adapter Status Request Fields](#adapter-status-request-fields)); a late retry must rebuild the payload with a fresh `observed_time`. Framework-built reports do this automatically — `{{ now }}` is evaluated on each attempt.
+Report status with **PUT** only. The API applies [upsert semantics](#upsert-pattern) on the status resource: the first write creates your adapter’s entry if needed; later writes replace that entry (other adapters’ statuses on the same resource are unchanged). Repeating the same PUT is safe, so **retries after timeouts or `5xx` responses should replay the same request** rather than using a new verb or URL — with one caveat: a replay keeps the original `observed_time`, so a retry more than 30 minutes later gets `400` (see the `observed_time` window under [Adapter Status Request Fields](#adapter-status-request-fields)); a late retry needs a fresh `observed_time`. The framework builds the payload once per execution — the client's retry loop reuses the rendered bytes, so `{{ now }}` stays fixed across a request's in-flight retries; a fresh timestamp comes from a new execution (or a rebuilt payload, for hand-sent retries).
 
 - **One URL per resource**: `PUT …/api/hyperfleet/{hyperfleetApiVersion}/{plural}/{id}/statuses` (same path every reconcile; no “create vs update” branch in the adapter; the diagram below shows the clusters example).
 - **No prerequisite GET**: you do not need to read existing status before reporting.
