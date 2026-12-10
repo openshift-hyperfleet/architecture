@@ -1,7 +1,7 @@
 ---
 Status: Proposed
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-12-09
+Last Updated: 2026-12-10
 ---
 
 # 0044 — Gateway Operand Images from Red Hat Sources
@@ -29,7 +29,7 @@ The bundle lists these gateway images; each matches an allowed prefix:
 
 The Authorino and cert-manager images are decided separately and are not listed here.
 
-The decision needs answers that only other teams can give. Release Engineering must confirm that the HyperFleet tenant may build the controller from upstream source. Product Security must confirm that HyperFleet may release the OSSM Envoy binary in its own image. Partners are to install the bundle, also without network access ([ADR-0032](0032-broker-transport-shared-postgres.md)). Product Security must confirm that `quay.io/redhat-services-prod/` is an allowed publication registry for these partner installs. The [stakeholder briefs](../docs/spike-gateway-image-compliance.md#stakeholder-inquiry-brief-1-konflux-release-engineering-and-product-security) list the questions. The [answer table](../docs/spike-gateway-image-compliance.md#how-the-answers-change-the-recommendation) names the fallback for each answer:
+The decision needs answers that only other teams can give. Release Engineering must confirm that the HyperFleet tenant may build the controller from upstream source. Product Security must confirm that HyperFleet may release the OSSM Envoy binary in its own image. Partners are to install the bundle, also without network access ([ADR-0019](0019-package-hyperfleet-as-operator.md)). Product Security must confirm that `quay.io/redhat-services-prod/` is an allowed publication registry for these partner installs. The [stakeholder briefs](../docs/spike-gateway-image-compliance.md#stakeholder-inquiry-brief-1-konflux-release-engineering-and-product-security) list the questions. The [answer table](../docs/spike-gateway-image-compliance.md#how-the-answers-change-the-recommendation) names the fallback for each answer:
 
 - HyperFleet may not release the OSSM binary in its own image: the bundle lists the OSSM proxy image unchanged. Release Engineering must then give the release pipeline access to it, and OKE needs a pull secret.
 - The OSSM Envoy is not allowed in any form, or not licensed on a platform: a time-bounded exception for the upstream Envoy image bridges to a HyperFleet-built Envoy on that platform. The exception names one image repository, an owner and an `effectiveUntil` date in a HyperFleet release policy.
@@ -51,7 +51,7 @@ The decision needs answers that only other teams can give. Release Engineering m
 - The 429 body is an `EnvoyPatchPolicy`, like the chart's pre-authorization limit; PR 381's operator had neither. Both depend on Envoy Gateway's generated listener layout. A patch that no longer matches only sets `Programmed=False` on the policy, so readiness must check it.
 - HyperFleet supports a proxy it does not build. It cannot fix Envoy itself; fixes arrive only with OSSM releases.
 - The Konflux build of the proxy image needs a pull secret for `registry.redhat.io`.
-- The gateway's OpenShift floor is 4.20, the floor of OSSM 3.5. This is above the 4.18 that [ADR-0019](0019-package-hyperfleet-as-operator.md) targets for the operator.
+- The gateway's OpenShift floor is 4.20. Envoy Gateway v1.9 is tested on Kubernetes 1.33 to 1.36 ([compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/)). OpenShift 4.20 ships Kubernetes 1.33, 4.19 ships 1.32 and 4.18 ships 1.31. 4.18 also ships the older Gateway API v1.0.0 CRDs. No run used 4.18 or 4.19, so the floor marks an untested range, not a known failure. [ADR-0019](0019-package-hyperfleet-as-operator.md) targets 4.18 for the operator. This record does not decide whether the operator target moves to 4.20 or the operator omits the gateway on 4.18 and 4.19.
 
 ## Alternatives Considered
 
