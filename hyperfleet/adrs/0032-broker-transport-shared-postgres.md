@@ -1,10 +1,12 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-10-29
+Last Updated: 2026-12-02
 ---
 
 # 0032 — The Shared PostgreSQL Instance as the Broker's Transport
+
+> **Amended:** the gateway-mediated remote-consumer guidance this record carries — the [ADR-0022](0022-api-mediated-desire-store-access.md) access pattern it assumed for a future events endpoint — is superseded by [ADR-0041](0041-mce-alignment.md), which retires both the desire store and the gateway. The shared-instance transport decision for hub-local publishers and subscribers is unaffected.
 
 ## Context
 
