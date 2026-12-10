@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-12-09
+Last Updated: 2026-12-10
 ---
 
 # Spike: Compliant Images for the Gateway Operands
@@ -46,7 +46,9 @@ The proxy image falls back to `docker.io/envoyproxy/envoy:distroless-v1.39.6` wh
 | OSSM proxy manifest list | `sha256:ae0042b86a8eb4cbf5c784f24a4ddebfff23e69e972f812aa31f30e800f68954` (amd64 `a7a344d1…`, arm64 `fc4b676f…`, ppc64le, s390x) | `docker buildx imagetools inspect` |
 | Gateway API CRDs bundled by Envoy Gateway | v1.6.1, experimental channel | CRD annotations on the kind cluster |
 | Gateway API CRDs on OpenShift | 4.18: v1.0.0; 4.19 and 4.20: v1.2.1; 4.21: v1.3.0; 4.22: v1.4.1; all standard channel | [`cluster-ingress-operator` `pkg/manifests/assets/gateway-api/`](https://github.com/openshift/cluster-ingress-operator/tree/release-4.22/pkg/manifests/assets/gateway-api) per release branch |
-| OpenShift targets | Gateway: 4.20 and later. Operator: 4.18 and later ([ADR-0019](../adrs/0019-package-hyperfleet-as-operator.md)); operator CI uses 4.22 | [Operator E2E test plan](e2e-testing/operator-e2e-test-plan.md) |
+| Kubernetes in OpenShift | 4.18: 1.31; 4.19: 1.32; 4.20: 1.33 | `openshift-hack/images/hyperkube/Dockerfile.rhel` in [`openshift/kubernetes`](https://github.com/openshift/kubernetes/blob/release-4.20/openshift-hack/images/hyperkube/Dockerfile.rhel) per release branch |
+| Kubernetes tested by Envoy Gateway v1.9 | 1.33 to 1.36 | [Compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/) |
+| OpenShift targets | Gateway: 4.20 and later, the first release in Envoy Gateway's tested Kubernetes range; 4.18 and 4.19 are untested. Operator: 4.18 and later ([ADR-0019](../adrs/0019-package-hyperfleet-as-operator.md)); operator CI uses 4.22 | [Operator E2E test plan](e2e-testing/operator-e2e-test-plan.md) |
 | Authorino | v0.28.0 instance, operator v0.27.0 | `hyperfleet-infra` chart values and Makefile at `9692bb2` |
 
 ### Red Hat catalog search
@@ -267,7 +269,7 @@ Upstream Kuadrant can also drive Envoy Gateway, but RHCL documents only OSSM as 
 |-----------|--------------------------------------|-------------------------------------|-----------------------------------|----------------------------------------|
 | Gateway images that match `olm.allowed_registries` | All | All | All but `docker.io/envoyproxy/envoy`, excepted until an end date | All |
 | New Konflux components | 1 Go component (570 modules) and 1 proxy image with one copy stage | 1 Go and 1 C++/Bazel component | 1 Go component | 0 |
-| CVE rebuilds owned by HyperFleet | Controller only. Envoy fixes come from OSSM z-streams: 1.31.1 on 2026-10-29, a rebuild on 2026-11-12, 1.31.4 on 2026-12-02. | Controller, the Envoy fork and its vendored dependencies on 4 architectures | Controller; Envoy fixes depend on bumping an excepted upstream image | None; OSSM ships every image |
+| CVE rebuilds owned by HyperFleet | Controller, plus a digest bump and repack of the proxy image for each OSSM release. Envoy fixes come from OSSM z-streams: 1.31.1 on 2026-10-29, a rebuild on 2026-11-12, 1.31.4 on 2026-12-02. | Controller, the Envoy fork and its vendored dependencies on 4 architectures | Controller; Envoy fixes depend on bumping an excepted upstream image | None; OSSM ships every image |
 | Chart and operator change | Two related images, local limits, JSON 429 mapper, v2 listener names, split routes, `Backend` TLS and platform-assigned UIDs | Same as A.1 without the 429 patch | Same as A.1 without the 429 patch | Rewrite every Envoy Gateway resource as Istio and Gateway API resources, plus an OSSM operator dependency |
 | Trust contract | Unchanged; the 429 body moves to a patch, like the pre-authorization limit | Unchanged | Unchanged | Local limits need a documented support exception for `EnvoyFilter`. Support for stripping headers with Lua is unconfirmed; no `reset` or `gateway-error` retries; authorization applies to every listener |
 | Red Hat support stance | HyperFleet supports the proxy, as Serverless and AAP do. OSSM does not support Envoy outside the Istio proxy. | No Red Hat-supported component | Upstream Envoy is unsupported | OpenShift 4.20+. Red Hat supports only documented uses of `EnvoyFilter` |
@@ -287,7 +289,7 @@ Upstream Kuadrant can also drive Envoy Gateway, but RHCL documents only OSSM as 
 1. May HyperFleet build an open-source project that Red Hat does not build, and release it from its tenant?
 2. Must the source be in a Red Hat repository, or may HyperFleet build the upstream repository at a pinned tag?
 3. May HyperFleet ship the Service Mesh Envoy binary in its own image? Who tracks the CVEs of that binary?
-4. Partners are to install the bundle, also without network access ([ADR-0032](../adrs/0032-broker-transport-shared-postgres.md)). May the images stay in `quay.io/redhat-services-prod/`, or must they be in `registry.redhat.io`?
+4. Partners are to install the bundle, also without network access ([ADR-0019](../adrs/0019-package-hyperfleet-as-operator.md)). May the images stay in `quay.io/redhat-services-prod/`, or must they be in `registry.redhat.io`?
 5. If the answer to question 3 is no: is a time-limited exception for the upstream Envoy image possible?
 
 ## Stakeholder Inquiry Brief 2: Service Mesh
