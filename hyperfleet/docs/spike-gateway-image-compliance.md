@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-12-10
+Last Updated: 2026-12-14
 ---
 
 # Spike: Compliant Images for the Gateway Operands
@@ -12,7 +12,7 @@ Last Updated: 2026-12-10
 
 - **Recommendation: Option A.1.** Keep Envoy Gateway. Build its controller from source in Konflux. Use the Envoy binary from the OpenShift Service Mesh (OSSM) proxy image `registry.redhat.io/openshift-service-mesh/istio-proxyv2-rhel9` as the data plane. Ship it in a HyperFleet image that copies the binary, as Ansible Automation Platform (AAP) does; see [Proxy delivery](#proxy-delivery). Do not deploy the rate-limit image.
 - **Rate-limit response.** The OSSM Envoy build has no `custom_response` filter, so the custom 429 body moves from the `BackendTrafficPolicy` `responseOverride` to a local reply mapper on the HTTP connection manager (HCM). The mapper uses `json_format` and matches only local rate-limit replies; see [review follow-ups](#review-follow-ups).
-- **Prototype result.** On arm64 kind, the final chart passed 27 of 27 checks with OpenShift 4.21 CRDs. With 4.20 and 4.22 CRDs, it passed 26 of 26 with the timeout check skipped. The HyperFleet proxy image with the copied OSSM binary passed 27 of 27 with 4.22 CRDs.
+- **Prototype result.** On arm64 kind, chart v3 with the OSSM image passed 27 of 27 checks with OpenShift 4.21 CRDs. With 4.20 and 4.22 CRDs, it passed 26 of 26 with the timeout check skipped. The HyperFleet proxy image with the copied OSSM binary passed 27 of 27 with 4.22 CRDs.
 - **Support.** The Service Mesh team does not support Envoy outside the Istio proxy. OpenShift Serverless and AAP run the OSSM Envoy without `pilot-agent` and support it in their own products. HyperFleet takes the same role; see [Red Hat products that ship the OSSM Envoy](#red-hat-products-that-ship-the-ossm-envoy).
 - **Release prerequisites.** Release Engineering must confirm that the HyperFleet tenant may build the controller from upstream source. Product Security must confirm that HyperFleet may release the OSSM Envoy binary in its own image. Product Security must also confirm the publication registry for partner installs. See the [stakeholder briefs](#stakeholder-inquiry-brief-1-konflux-release-engineering-and-product-security).
 - **OKE.** No OKE deployment exists yet. `hyperfleet-infra` has only the `gcp`, `kind`, `e2e-gcp` and `e2e-kind` Helmfile environments, and its OCI stack has no OKE cluster (`terraform/oci/README.md:181` at `9692bb2`). Conforma checks the bundle at release, so the target cluster does not change which bundle images pass.
@@ -45,11 +45,14 @@ The proxy image falls back to `docker.io/envoyproxy/envoy:distroless-v1.39.6` wh
 | OSSM proxy | 1.31.4 (OSSM 3.5, `cpe:/a:redhat:service_mesh:3.5::el9`), Envoy `1.39.7-dev`, OpenSSL, RHEL 9.9 | `docker image inspect`, `envoy --version`, `/etc/redhat-release` |
 | OSSM proxy manifest list | `sha256:ae0042b86a8eb4cbf5c784f24a4ddebfff23e69e972f812aa31f30e800f68954` (amd64 `a7a344d1…`, arm64 `fc4b676f…`, ppc64le, s390x) | `docker buildx imagetools inspect` |
 | Gateway API CRDs bundled by Envoy Gateway | v1.6.1, experimental channel | CRD annotations on the kind cluster |
-| Gateway API CRDs on OpenShift | 4.18: v1.0.0; 4.19 and 4.20: v1.2.1; 4.21: v1.3.0; 4.22: v1.4.1; all standard channel | [`cluster-ingress-operator` `pkg/manifests/assets/gateway-api/`](https://github.com/openshift/cluster-ingress-operator/tree/release-4.22/pkg/manifests/assets/gateway-api) per release branch |
+| Gateway API CRDs on OpenShift | 4.18 with GatewayAPI enabled: v1.0.0; 4.19 and 4.20: v1.2.1; 4.21: v1.3.0; 4.22: v1.4.1; all standard channel | [`cluster-ingress-operator` `pkg/manifests/assets/gateway-api/`](https://github.com/openshift/cluster-ingress-operator/tree/release-4.22/pkg/manifests/assets/gateway-api) per release branch |
 | Kubernetes in OpenShift | 4.18: 1.31; 4.19: 1.32; 4.20: 1.33 | `openshift-hack/images/hyperkube/Dockerfile.rhel` in [`openshift/kubernetes`](https://github.com/openshift/kubernetes/blob/release-4.20/openshift-hack/images/hyperkube/Dockerfile.rhel) per release branch |
 | Kubernetes tested by Envoy Gateway v1.9 | 1.33 to 1.36 | [Compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/) |
-| OpenShift targets | Gateway: 4.20 and later, the first release in Envoy Gateway's tested Kubernetes range; 4.18 and 4.19 are untested. Operator: 4.18 and later ([ADR-0019](../adrs/0019-package-hyperfleet-as-operator.md)); operator CI uses 4.22 | [Operator E2E test plan](e2e-testing/operator-e2e-test-plan.md) |
+| OpenShift targets | Gateway: 4.20 and later, the first release in Envoy Gateway's tested Kubernetes range; 4.18 and 4.19 are untested. Operator: 4.18 and later ([ADR-0019](../adrs/0019-package-hyperfleet-as-operator.md)); operator CI uses 4.22 | Gateway: [ADR-0044](../adrs/0044-gateway-operand-image-sourcing.md#consequences). Operator CI: [Operator E2E test plan](e2e-testing/operator-e2e-test-plan.md) |
 | Authorino | v0.28.0 instance, operator v0.27.0 | `hyperfleet-infra` chart values and Makefile at `9692bb2` |
+
+On OpenShift 4.18, the [Gateway API controller](https://github.com/openshift/cluster-ingress-operator/blob/release-4.18/pkg/operator/controller/gatewayapi/crds.go#L19-L25) installs the unversioned v1.0.0 assets when the feature is enabled.
+When [GatewayAPI is disabled](https://github.com/openshift/cluster-ingress-operator/blob/release-4.18/pkg/operator/controller/status/controller.go#L294-L306), the [status controller](https://github.com/openshift/cluster-ingress-operator/blob/release-4.18/pkg/operator/controller/status/controller.go#L57-L63) uses v1.2.1 for its [upgrade compatibility check](https://github.com/openshift/cluster-ingress-operator/blob/release-4.18/pkg/operator/controller/status/controller.go#L432-L447).
 
 ### Red Hat catalog search
 
@@ -155,6 +158,7 @@ Chart v2 hardens the 429 patch and selects the HCM by name in both patches. Char
 ### Limits of the prototype
 
 - All runs used arm64 images. The amd64 OSSM image (`a7a344d1…`) and an amd64 controller build were not run.
+- The kind cluster ran Kubernetes 1.37.0, outside the 1.33–1.36 range tested by Envoy Gateway v1.9. These runs do not verify the 1.33 minimum.
 - No run used OpenShift or OKE. The OpenShift 4.20, 4.21 and 4.22 CRDs ran on kind. The UID run approximates the `restricted-v2` SCC; it does not run the SCC admission.
 - The `reset` retry trigger was checked in the xDS configuration only. No test reset an upstream connection.
 - Konflux build time and limits were not measured; the build ran locally.

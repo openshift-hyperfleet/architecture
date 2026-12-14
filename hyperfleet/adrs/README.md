@@ -124,4 +124,4 @@ Gateway image sourcing uses ADR-0044 because ADR-0043 was already proposed in [P
 | [0040](0040-sweeper-partition-enumeration.md) | Sweeper Partition Enumeration from Remaining Desires | Active | 2026-12-02 |
 | [0042](0042-management-cluster-issuer-publication.md) | Publish Management-Cluster Issuers at the Hub | Active | 2026-12-04 |
 | [0043](0043-single-authentication-model.md) | A Single Authentication Model: Authorino at the Edge, Wristband Trust at the API | Active | 2026-12-09 |
-| [0044](0044-gateway-operand-image-sourcing.md) | Gateway Operand Images from Red Hat Sources | Proposed | 2026-12-10 |
+| [0044](0044-gateway-operand-image-sourcing.md) | Gateway Operand Images from Red Hat Sources | Proposed | 2026-12-14 |

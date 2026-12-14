@@ -1,7 +1,7 @@
 ---
 Status: Proposed
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-12-10
+Last Updated: 2026-12-14
 ---
 
 # 0044 — Gateway Operand Images from Red Hat Sources
@@ -31,8 +31,8 @@ The Authorino and cert-manager images are decided separately and are not listed 
 
 The decision needs answers that only other teams can give. Release Engineering must confirm that the HyperFleet tenant may build the controller from upstream source. Product Security must confirm that HyperFleet may release the OSSM Envoy binary in its own image. Partners are to install the bundle, also without network access ([ADR-0019](0019-package-hyperfleet-as-operator.md)). Product Security must confirm that `quay.io/redhat-services-prod/` is an allowed publication registry for these partner installs. The [stakeholder briefs](../docs/spike-gateway-image-compliance.md#stakeholder-inquiry-brief-1-konflux-release-engineering-and-product-security) list the questions. The [answer table](../docs/spike-gateway-image-compliance.md#how-the-answers-change-the-recommendation) names the fallback for each answer:
 
-- HyperFleet may not release the OSSM binary in its own image: the bundle lists the OSSM proxy image unchanged. Release Engineering must then give the release pipeline access to it, and OKE needs a pull secret.
-- The OSSM Envoy is not allowed in any form, or not licensed on a platform: a time-bounded exception for the upstream Envoy image bridges to a HyperFleet-built Envoy on that platform. The exception names one image repository, an owner and an `effectiveUntil` date in a HyperFleet release policy.
+- If HyperFleet cannot redistribute the binary, the bundle can list the unchanged OSSM proxy image only where the subscription permits it (Brief 2, Q4). Release Engineering must then give the release pipeline access to it, and OKE needs a pull secret.
+- If neither OSSM option is available, HyperFleet can use upstream Envoy temporarily only with an approved exception (Brief 1, Q5). HyperFleet would then build its own Envoy for that platform. The exception names one image repository, an owner and an `effectiveUntil` date in a HyperFleet release policy.
 - A third-party source build is not allowed: no Envoy Gateway option remains, and OSSM 3 as the Gateway API implementation becomes the option on OpenShift only.
 
 ## Consequences
@@ -40,7 +40,7 @@ The decision needs answers that only other teams can give. Release Engineering m
 **Gains:**
 
 - Both proposed gateway image references match the allowed registry prefixes. A Konflux bundle run is still required.
-- The trust contract of [ADR-0020](0020-envoy-authorino-api-gateway.md) is unchanged. The final chart passed 27 checks on kind with OpenShift 4.21 CRDs. With 4.20 and 4.22 CRDs, all 26 checks run passed. Those runs skipped the timeout check. The proxy image built from the OSSM binary passed all 27 checks with 4.22 CRDs.
+- The trust contract of [ADR-0020](0020-envoy-authorino-api-gateway.md) is unchanged. On kind, chart v3 with the OSSM image passed all 27 checks with the OpenShift 4.21 CRDs. With the 4.20 and 4.22 CRDs, that combination passed 26 checks and skipped the timeout check. With the HyperFleet proxy image and 4.22 CRDs, v3 passed all 27 checks, including the timeout.
 - Envoy security fixes come from OSSM releases. HyperFleet rebuilds the Go controller and repacks the proxy image for each OSSM release.
 - Both gateway images are in HyperFleet's public release repository, so OKE needs no pull secret for them. This gain depends on the Product Security answer about the publication registry.
 
@@ -51,18 +51,18 @@ The decision needs answers that only other teams can give. Release Engineering m
 - The 429 body is an `EnvoyPatchPolicy`, like the chart's pre-authorization limit; PR 381's operator had neither. Both depend on Envoy Gateway's generated listener layout. A patch that no longer matches only sets `Programmed=False` on the policy, so readiness must check it.
 - HyperFleet supports a proxy it does not build. It cannot fix Envoy itself; fixes arrive only with OSSM releases.
 - The Konflux build of the proxy image needs a pull secret for `registry.redhat.io`.
-- The gateway's OpenShift floor is 4.20. Envoy Gateway v1.9 is tested on Kubernetes 1.33 to 1.36 ([compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/)). OpenShift 4.20 ships Kubernetes 1.33, 4.19 ships 1.32 and 4.18 ships 1.31. 4.18 also ships the older Gateway API v1.0.0 CRDs. No run used 4.18 or 4.19, so the floor marks an untested range, not a known failure. [ADR-0019](0019-package-hyperfleet-as-operator.md) targets 4.18 for the operator. This record does not decide whether the operator target moves to 4.20 or the operator omits the gateway on 4.18 and 4.19.
+- The gateway's OpenShift floor is 4.20. Envoy Gateway v1.9 is tested on Kubernetes 1.33 to 1.36 ([compatibility matrix](https://gateway.envoyproxy.io/news/releases/matrix/)). OpenShift 4.20 ships Kubernetes 1.33, 4.19 ships 1.32 and 4.18 ships 1.31. On 4.18, the ingress operator manages Gateway API v1.0.0 CRDs when the GatewayAPI feature is enabled. No run used 4.18 or 4.19, so the floor marks an untested range, not a known failure. [ADR-0019](0019-package-hyperfleet-as-operator.md) targets 4.18 for the operator. This record does not decide whether the operator target moves to 4.20 or the operator omits the gateway on 4.18 and 4.19.
 
 ## Alternatives Considered
 
 | Alternative | Why Rejected |
 |-------------|--------------|
 | HyperFleet-built Envoy (C++ and Bazel) | HyperFleet would own an Envoy fork, FIPS crypto, four architectures and every Envoy security release. OSSM's build vendors 174 Bazel repositories, and Konflux's prefetcher has no Bazel support, so the build cannot be hermetic. Kept as the end state if the OSSM proxy is not allowed. |
-| Time-bounded exception for `docker.io/envoyproxy/envoy` | Not a compliant end state, and the upstream build uses BoringSSL instead of a FIPS-validated library. Kept as the bridge for the case above. |
+| Time-bounded exception for `docker.io/envoyproxy/envoy` | Not a compliant end state, and the upstream build uses BoringSSL instead of a FIPS-validated library. Requires approval under Brief 1, Q5. |
 | OSSM 3 (Istio) as the Gateway API implementation | Both local rate-limit layers rely on `EnvoyFilter`. OSSM 3.5 classifies this API as Developer Preview and supports only documented uses. Support for these limits and for header stripping with Lua remains unconfirmed. The published platform support covers OpenShift 4.20 and later. [OSSM 3.5 feature support tables](https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.5/html/release_notes/ossm-release-notes-feature-support-tables). istiod requests 500m CPU and 2048Mi memory against 100m and 256Mi for the Envoy Gateway controller. |
 | Red Hat Connectivity Link (RHCL) with OSSM | RHCL ships no gateway controller or Envoy image; its only supported Gateway API provider is OSSM on OpenShift, so it is Option B plus Kuadrant policies and has no OKE support. Rate limits move to the shared Limitador service, and Kuadrant runs all limits of one route either before or after authorization, so the pre- and post-authorization layers cannot share a route. [RHCL 1.5 release notes](https://docs.redhat.com/en/documentation/red_hat_connectivity_link/1.5/html/release_notes/rhcl-release-notes). RHCL stays a candidate source for the Authorino images. |
 | OSSM 3 with RHCL (Kuadrant) | A prototype on kind ([`EnvoyFilter`](https://github.com/Ruclo/hyperfleet-infra/tree/a88eec6ca624344449fc2ec2803124af72d3e7a6), [`WasmPlugin`](https://github.com/Ruclo/hyperfleet-infra/tree/f34e6bf7ea39594cee5e7c765fd9d0ba343e8b34) and [native](https://github.com/Ruclo/hyperfleet-infra/tree/09c77801ef6bf40e5326ba89a248e8fd7d8db8b2) variants) ran the gateway with Istio 1.31.4 and Kuadrant 1.6.1, upstream builds. Its author reports that the `EnvoyFilter` and native variants passed the gateway end-to-end check. RHCL supports only OpenShift with OSSM as the Gateway API provider, so OKE would need a second gateway stack. Other limits: `EnvoyFilter` support as above, a custom Wasm module that OSSM does not support, experimental Gateway API CRDs for `HTTPRoute` retry, and a shared Limitador. See the [spike](../docs/spike-gateway-image-compliance.md#prototype-of-option-b-with-kuadrant). |
-| OSSM proxy image unchanged | Release Engineering must give the release pipeline access to `registry.redhat.io`, and OKE needs a pull secret. Kept as the fallback if HyperFleet may not release the binary. |
+| OSSM proxy image unchanged | Release Engineering must give the release pipeline access to `registry.redhat.io`, and OKE needs a pull secret. This fallback requires a license for the target platform. |
 | AAP 2.7 gateway proxy image | Another product's image. Its 399 extension records match the OSSM proxy, so the 429 mapper is still required, and its image defaults to root. HyperFleet adopts its build pattern instead. |
 | Re-wrap upstream images (`FROM docker.io/...`) | Fails the base-image registry rule of the same policy. |
 
