@@ -15,58 +15,53 @@
 
 people:
   ciaranRoche: Ciaran
-  rafabene: Rafael
+  sherine-k: Sherine
   rh-amarin: Angel
-  mbrudnoy: Michael
   kuudori: Dmitrii
-  pnguyen44: Phuongnhat
-  tirthct: Tirth
-  Mischulee: Michaela
   ma-hill: Mallory
   mliptak0: Martin
   ldornele: Leonardo
-  Ruclo: Michal
 
 aliases:
-  tech-leads: [ciaranRoche, rafabene, rh-amarin]
-  architecture-approvers: [ciaranRoche, mbrudnoy, rafabene, rh-amarin]
-  api-owners: [kuudori, pnguyen44]
-  api-reviewers: [tirthct, Mischulee, ma-hill, mliptak0, ldornele, rafabene]
-  tenancy-owners: [pnguyen44, mliptak0]
-  tenancy-reviewers: [kuudori, Mischulee]
-  generic-model-owners: [kuudori, pnguyen44]
-  generic-model-reviewers: [tirthct, Mischulee, ma-hill, mliptak0]
-  search-reviewers: [Mischulee, ma-hill, mliptak0]
+  tech-leads: [ciaranRoche, sherine-k, rh-amarin]
+  architecture-approvers: [ciaranRoche, sherine-k, rh-amarin]
+  api-owners: [kuudori]
+  api-reviewers: [ma-hill, mliptak0, ldornele]
+  tenancy-owners: [mliptak0]
+  tenancy-reviewers: [kuudori]
+  generic-model-owners: [kuudori]
+  generic-model-reviewers: [ma-hill, mliptak0]
+  search-reviewers: [ma-hill, mliptak0]
   contracts-owners: [rh-amarin, mliptak0, kuudori, ciaranRoche]
-  contracts-reviewers: [pnguyen44, Mischulee, tirthct]
-  adapter-owners: [rh-amarin, rafabene, kuudori]
-  adapter-reviewers: [Ruclo, Mischulee, mliptak0, tirthct]
-  desire-owners: [kuudori, rh-amarin, pnguyen44]
-  desire-reviewers: [Ruclo, ma-hill, tirthct]
-  sentinel-owners: [pnguyen44, kuudori, rh-amarin]
-  sentinel-reviewers: [tirthct, Ruclo, ldornele, mliptak0]
+  contracts-reviewers: []
+  adapter-owners: [rh-amarin, kuudori]
+  adapter-reviewers: [mliptak0]
+  desire-owners: [kuudori, rh-amarin]
+  desire-reviewers: [ma-hill]
+  sentinel-owners: [kuudori, rh-amarin]
+  sentinel-reviewers: [ldornele, mliptak0]
   broker-owners: [rh-amarin, kuudori]
-  broker-reviewers: [tirthct, pnguyen44, Mischulee]
+  broker-reviewers: []
   gateway-owners: [mliptak0, kuudori]
-  gateway-reviewers: [ldornele, pnguyen44]
-  observability-owners: [pnguyen44, kuudori]
-  observability-reviewers: [ldornele, tirthct, Ruclo]
+  gateway-reviewers: [ldornele]
+  observability-owners: [kuudori]
+  observability-reviewers: [ldornele]
   release-owners: [ma-hill, kuudori]
-  release-reviewers: [tirthct, Mischulee]
+  release-reviewers: []
   e2e-owners: [kuudori, ma-hill]
-  e2e-reviewers: [pnguyen44, tirthct, Mischulee, mliptak0]
-  perf-owners: [pnguyen44, kuudori]
-  perf-reviewers: [tirthct, ma-hill]
+  e2e-reviewers: [mliptak0]
+  perf-owners: [kuudori]
+  perf-reviewers: [ma-hill]
   operator-owners: [kuudori]
-  operator-reviewers: [tirthct, ma-hill, rafabene, ldornele, Ruclo]
-  infra-owners: [ma-hill, kuudori, rafabene]
-  infra-reviewers: [mliptak0, pnguyen44, tirthct]
-  oci-owners: [rafabene, ciaranRoche]
-  oci-reviewers: [pnguyen44, ldornele, Mischulee]
-  tooling-owners: [rafabene, pnguyen44]
-  tooling-reviewers: [kuudori, tirthct]
+  operator-reviewers: [ma-hill, ldornele]
+  infra-owners: [ma-hill, kuudori]
+  infra-reviewers: [mliptak0]
+  oci-owners: [ciaranRoche]
+  oci-reviewers: [ldornele]
+  tooling-owners: []
+  tooling-reviewers: [kuudori]
   platform-owners: [kuudori, ma-hill]
-  platform-reviewers: [Ruclo, mliptak0]
+  platform-reviewers: [mliptak0]
 
 # The area table rendered into owners.md. Approvers and reviewers are alias names
 # or logins. Paths is prose for the table.
@@ -103,7 +98,7 @@ areas:
     reviewers: [adapter-reviewers]
     label: area/adapter
   - name: Desire delivery
-    paths: "adapter `internal/desireclient`, `internal/transportclient`, `internal/transportregistry`; hyperfleet-applier"
+    paths: "adapter `internal/desireclient`, `internal/transportclient`, `internal/transportregistry`; hyperfleet-applier, hyperfleet-desire-store"
     approvers: [desire-owners]
     reviewers: [desire-reviewers]
     label: area/desire-delivery
@@ -165,7 +160,7 @@ areas:
   - name: Architecture
     paths: architecture repository
     approvers: [architecture-approvers]
-    reviewers: [kuudori, pnguyen44, tirthct, ldornele, ma-hill, mliptak0, Ruclo, Mischulee]
+    reviewers: [kuudori, ldornele, ma-hill, mliptak0]
     label: area/architecture
   - name: Platform libraries
     paths: hyperfleet-logger, hyperfleet-credential-provider, renovate-config
@@ -243,6 +238,10 @@ repos:
   hyperfleet-applier:
     "": {area: Desire delivery, approvers: [desire-owners, tech-leads], reviewers: [desire-reviewers], labels: [area/desire-delivery]}
     .tekton: {area: Release and packaging, approvers: [release-owners], reviewers: [release-reviewers], labels: [area/release]}
+  hyperfleet-desire-store:
+    "": {area: Desire delivery, approvers: [desire-owners, tech-leads], reviewers: [desire-reviewers], labels: [area/desire-delivery]}
+    charts/dashboards: {area: Desire delivery, approvers: [desire-owners], reviewers: [desire-reviewers], labels: [area/observability]}
+    .tekton: {area: Release and packaging, approvers: [release-owners], reviewers: [release-reviewers], labels: [area/release]}
   hyperfleet-sentinel:
     "": {area: Sentinel, approvers: [sentinel-owners, tech-leads], reviewers: [sentinel-reviewers], labels: [area/sentinel]}
     pkg/telemetry: {area: Observability, approvers: [observability-owners], reviewers: [observability-reviewers], labels: [area/observability]}
@@ -280,9 +279,9 @@ repos:
   hyperfleet-release:
     "": {area: Release and packaging, approvers: [release-owners, tech-leads], reviewers: [release-reviewers], labels: [area/release]}
   architecture:
-    "": {area: Architecture, approvers: [architecture-approvers], reviewers: [kuudori, pnguyen44, tirthct, ldornele, ma-hill, mliptak0, Ruclo, Mischulee], labels: [area/architecture]}
-    hyperfleet/adrs: {reviewers: [pnguyen44, kuudori, tirthct, ldornele], labels: [kind/adr]}
-    hyperfleet/standards: {reviewers: [rafabene, kuudori, ldornele, pnguyen44], labels: [kind/standard]}
+    "": {area: Architecture, approvers: [architecture-approvers], reviewers: [kuudori, ldornele, ma-hill, mliptak0], labels: [area/architecture]}
+    hyperfleet/adrs: {reviewers: [kuudori, ldornele], labels: [kind/adr]}
+    hyperfleet/standards: {reviewers: [kuudori, ldornele], labels: [kind/standard]}
     hyperfleet/components/api-service: {area: API, reviewers: [api-owners, api-reviewers], labels: [area/api]}
     hyperfleet/components/adapter: {area: Adapter framework, reviewers: [adapter-owners, adapter-reviewers], labels: [area/adapter]}
     hyperfleet/components/sentinel: {area: Sentinel, reviewers: [sentinel-owners, sentinel-reviewers], labels: [area/sentinel]}

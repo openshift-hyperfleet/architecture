@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Team
-Last Updated: 2026-11-11
+Last Updated: 2026-12-14
 ---
 
 # Repository Ownership
@@ -54,26 +54,26 @@ The tech leads sit in every root approver set as the fallback, not the routine m
 <!-- owners-table:start -->
 | Area | Paths | Approvers | Reviewers |
 |---|---|---|---|
-| API | hyperfleet-api root | Dmitrii (kuudori), Phuongnhat (pnguyen44) | Tirth (tirthct), Michaela (Mischulee), Mallory (ma-hill), Martin (mliptak0), Leonardo (ldornele), Rafael (rafabene) |
-| Tenancy and auth | `pkg/tenant`, `pkg/auth`, `pkg/middleware`; e2e `e2e/auth` | Phuongnhat (pnguyen44), Martin (mliptak0) | Dmitrii (kuudori), Michaela (Mischulee) |
-| Generic model | `pkg/dao`, `pkg/db`, `pkg/registry`, `pkg/services`, `pkg/handlers` | Dmitrii (kuudori), Phuongnhat (pnguyen44) | Tirth (tirthct), Michaela (Mischulee), Mallory (ma-hill), Martin (mliptak0) |
-| Search | `pkg/validation`, `pkg/validators`, `pkg/api` | inherits Generic model | Michaela (Mischulee), Mallory (ma-hill), Martin (mliptak0) |
-| Contracts | hyperfleet-api-spec, hyperfleet-api-spec-template, hyperfleet-desire-store-spec, `openapi/` | Angel (rh-amarin), Martin (mliptak0), Dmitrii (kuudori), Ciaran (ciaranRoche) | Phuongnhat (pnguyen44), Michaela (Mischulee), Tirth (tirthct) |
-| Adapter framework | hyperfleet-adapter root | Angel (rh-amarin), Rafael (rafabene), Dmitrii (kuudori) | Michal (Ruclo), Michaela (Mischulee), Martin (mliptak0), Tirth (tirthct) |
-| Desire delivery | adapter `internal/desireclient`, `internal/transportclient`, `internal/transportregistry`; hyperfleet-applier | Dmitrii (kuudori), Angel (rh-amarin), Phuongnhat (pnguyen44) | Michal (Ruclo), Mallory (ma-hill), Tirth (tirthct) |
-| Sentinel | hyperfleet-sentinel | Phuongnhat (pnguyen44), Dmitrii (kuudori), Angel (rh-amarin) | Tirth (tirthct), Michal (Ruclo), Leonardo (ldornele), Martin (mliptak0) |
-| Broker | hyperfleet-broker | Angel (rh-amarin), Dmitrii (kuudori) | Tirth (tirthct), Phuongnhat (pnguyen44), Michaela (Mischulee) |
-| Gateway | infra `helm/hyperfleet-gateway`, `helm/network-policies`, `helm/mock-oidc` | Martin (mliptak0), Dmitrii (kuudori) | Leonardo (ldornele), Phuongnhat (pnguyen44) |
-| Observability | `pkg/telemetry`, `pkg/metrics`, `charts/dashboards`; operator `internal/metrics`, `internal/servicemonitor`, `config/prometheus` | Phuongnhat (pnguyen44), Dmitrii (kuudori) | Leonardo (ldornele), Tirth (tirthct), Michal (Ruclo) |
-| Release and packaging | `.tekton` everywhere; operator `catalog`, `config/manifests`, `validators`; hyperfleet-release | Mallory (ma-hill), Dmitrii (kuudori) | Tirth (tirthct), Michaela (Mischulee) |
-| E2E | hyperfleet-e2e; infra `helmfile` | Dmitrii (kuudori), Mallory (ma-hill) | Phuongnhat (pnguyen44), Tirth (tirthct), Michaela (Mischulee), Martin (mliptak0) |
-| Performance | e2e `perf` | Phuongnhat (pnguyen44), Dmitrii (kuudori) | Tirth (tirthct), Mallory (ma-hill) |
-| Operator | hyperfleet-operator root | Dmitrii (kuudori), Ciaran (ciaranRoche), Rafael (rafabene), Angel (rh-amarin) | Tirth (tirthct), Mallory (ma-hill), Rafael (rafabene), Leonardo (ldornele), Michal (Ruclo) |
-| Infra | hyperfleet-infra root, everything not listed under Gateway, E2E or OCI | Mallory (ma-hill), Dmitrii (kuudori), Rafael (rafabene) | Martin (mliptak0), Phuongnhat (pnguyen44), Tirth (tirthct) |
-| OCI | infra `terraform/oci`, `functions/oci-ci-sweep` | Rafael (rafabene), Ciaran (ciaranRoche) | Phuongnhat (pnguyen44), Leonardo (ldornele), Michaela (Mischulee) |
-| Team tooling | hyperfleet-claude-plugins, hyperfleet-hooks, coderabbit, .github | Rafael (rafabene), Phuongnhat (pnguyen44) | Dmitrii (kuudori), Tirth (tirthct) |
-| Architecture | architecture repository | Ciaran (ciaranRoche), Michael (mbrudnoy), Rafael (rafabene), Angel (rh-amarin) | Dmitrii (kuudori), Phuongnhat (pnguyen44), Tirth (tirthct), Leonardo (ldornele), Mallory (ma-hill), Martin (mliptak0), Michal (Ruclo), Michaela (Mischulee) |
-| Platform libraries | hyperfleet-logger, hyperfleet-credential-provider, renovate-config | Dmitrii (kuudori), Mallory (ma-hill) | Michal (Ruclo), Martin (mliptak0) |
+| API | hyperfleet-api root | Dmitrii (kuudori) | Mallory (ma-hill), Martin (mliptak0), Leonardo (ldornele) |
+| Tenancy and auth | `pkg/tenant`, `pkg/auth`, `pkg/middleware`; e2e `e2e/auth` | Martin (mliptak0) | Dmitrii (kuudori) |
+| Generic model | `pkg/dao`, `pkg/db`, `pkg/registry`, `pkg/services`, `pkg/handlers` | Dmitrii (kuudori) | Mallory (ma-hill), Martin (mliptak0) |
+| Search | `pkg/validation`, `pkg/validators`, `pkg/api` | inherits Generic model | Mallory (ma-hill), Martin (mliptak0) |
+| Contracts | hyperfleet-api-spec, hyperfleet-api-spec-template, hyperfleet-desire-store-spec, `openapi/` | Angel (rh-amarin), Martin (mliptak0), Dmitrii (kuudori), Ciaran (ciaranRoche) |  |
+| Adapter framework | hyperfleet-adapter root | Angel (rh-amarin), Dmitrii (kuudori) | Martin (mliptak0) |
+| Desire delivery | adapter `internal/desireclient`, `internal/transportclient`, `internal/transportregistry`; hyperfleet-applier, hyperfleet-desire-store | Dmitrii (kuudori), Angel (rh-amarin) | Mallory (ma-hill) |
+| Sentinel | hyperfleet-sentinel | Dmitrii (kuudori), Angel (rh-amarin) | Leonardo (ldornele), Martin (mliptak0) |
+| Broker | hyperfleet-broker | Angel (rh-amarin), Dmitrii (kuudori) |  |
+| Gateway | infra `helm/hyperfleet-gateway`, `helm/network-policies`, `helm/mock-oidc` | Martin (mliptak0), Dmitrii (kuudori) | Leonardo (ldornele) |
+| Observability | `pkg/telemetry`, `pkg/metrics`, `charts/dashboards`; operator `internal/metrics`, `internal/servicemonitor`, `config/prometheus` | Dmitrii (kuudori) | Leonardo (ldornele) |
+| Release and packaging | `.tekton` everywhere; operator `catalog`, `config/manifests`, `validators`; hyperfleet-release | Mallory (ma-hill), Dmitrii (kuudori) |  |
+| E2E | hyperfleet-e2e; infra `helmfile` | Dmitrii (kuudori), Mallory (ma-hill) | Martin (mliptak0) |
+| Performance | e2e `perf` | Dmitrii (kuudori) | Mallory (ma-hill) |
+| Operator | hyperfleet-operator root | Dmitrii (kuudori), Ciaran (ciaranRoche), Sherine (sherine-k), Angel (rh-amarin) | Mallory (ma-hill), Leonardo (ldornele) |
+| Infra | hyperfleet-infra root, everything not listed under Gateway, E2E or OCI | Mallory (ma-hill), Dmitrii (kuudori) | Martin (mliptak0) |
+| OCI | infra `terraform/oci`, `functions/oci-ci-sweep` | Ciaran (ciaranRoche) | Leonardo (ldornele) |
+| Team tooling | hyperfleet-claude-plugins, hyperfleet-hooks, coderabbit, .github |  | Dmitrii (kuudori) |
+| Architecture | architecture repository | Ciaran (ciaranRoche), Sherine (sherine-k), Angel (rh-amarin) | Dmitrii (kuudori), Leonardo (ldornele), Mallory (ma-hill), Martin (mliptak0) |
+| Platform libraries | hyperfleet-logger, hyperfleet-credential-provider, renovate-config | Dmitrii (kuudori), Mallory (ma-hill) | Martin (mliptak0) |
 <!-- owners-table:end -->
 
 ## The criteria
