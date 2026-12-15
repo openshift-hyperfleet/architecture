@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-10-29
+Last Updated: 2026-12-02
 ---
 
 # Co-Located Service Databases on the Shared Postgres Instance — Design
@@ -52,7 +52,7 @@ Three application databases live on the shared instance in the recommended Postg
 
 `hyperfleet` is the name the API Helm chart already uses (`config.database.name`). The PostgreSQL backend for the Broker uses `event_store` through the `hyperfleet-broker` library. Broker names the messaging role; `event_store` names the database for this backend. This does not introduce a separate Broker deployment or an event-sourcing model for the API. Each database holds one workload's tables; none uses schema-level multiplexing inside another database.
 
-Alignment of the API chart and external Secret on `hyperfleet` is tracked in [HYPERFLEET-1711](https://redhat.atlassian.net/browse/HYPERFLEET-1711).
+The API Helm chart exposes the database name through two independent settings, both defaulting to `hyperfleet`: `config.database.name`, rendered as a placeholder into the ConfigMap, and `database.postgresql.database`, rendered as `db.name` in the built-in PostgreSQL Secret. The chart does not couple them. At runtime `HYPERFLEET_DATABASE_NAME`, wired from the connection Secret's `db.name` key, overrides the ConfigMap value, and with an external database that Secret is the partner-provided one. Keep both settings at `hyperfleet` so the rendered ConfigMap and the Secret agree, and treat the Secret's `db.name` as the authoritative runtime value. Where [ADR-0023](../adrs/0023-oci-managed-postgresql.md) wrote `hyperfleet-api`, River (queue), and the desire store, those names are superseded by [ADR-0026](../adrs/0026-co-located-service-databases-shared-postgres-isolation.md); charts and Secrets use the identifiers above.
 
 ```mermaid
 flowchart LR
