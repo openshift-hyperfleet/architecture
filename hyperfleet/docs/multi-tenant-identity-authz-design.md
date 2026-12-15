@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Team
-Last Updated: 2026-11-02
+Last Updated: 2026-12-09
 ---
 
 # Multi-Tenant Identity and Authorization Design
@@ -46,7 +46,7 @@ HyperFleet currently has no tenant isolation. All authenticated API consumers se
 
 - [HYPERFLEET-1134](https://issues.redhat.com/browse/HYPERFLEET-1134) explored OPA/Rego integration
 
-**Gateway decisions:** [ADR-0020](../adrs/0020-envoy-authorino-api-gateway.md) establishes Envoy as the API entry point and defines the network boundary. [ADR-0034](../adrs/0034-gateway-authentication-modes.md) updates the authentication modes and gateway-to-API trust. In `EDGE`, Authorino authenticates every caller and supplies tenant headers. In `EDGE+API`, Authorino authenticates every caller and Envoy forwards an Authorino-issued Wristband carrying caller and tenant context; the API takes caller identity from its `sub` claim and does not trust tenant headers.
+**Gateway decisions:** [ADR-0020](../adrs/0020-envoy-authorino-api-gateway.md) establishes Envoy as the API entry point and defines the network boundary. [ADR-0043](../adrs/0043-single-authentication-model.md) decides the single authentication model and gateway-to-API trust. Authorino authenticates every caller and issues a Wristband carrying caller and tenant context; Envoy forwards it, and the API takes caller identity from its `sub` claim and does not trust tenant headers.
 
 This supersedes this document's original app-middleware and service-mesh phasing. Gateway deployment, AuthConfig CRs, machine-identity plumbing, and NetworkPolicy are covered by the sibling [Envoy and Authorino Gateway Deployment](https://redhat.atlassian.net/browse/HYPERFLEET-1476) epic and are out of scope here.
 
@@ -145,55 +145,25 @@ Add tenant identity to the data model and filter at the query layer. No external
 
 ### JWT Claim Mapping
 
-**Current state:** The authentication contract depends on `AUTH_MODE`, the deployment setting that selects where authentication runs (see [ADR-0034](../adrs/0034-gateway-authentication-modes.md)):
+**Current state:** One authentication model exists ([ADR-0043](../adrs/0043-single-authentication-model.md)). Authorino authenticates every caller at the gateway — `ServiceAccount` tokens via TokenReview, `Bearer` tokens via OIDC — and issues a signed Wristband. The API validates the Wristband and takes caller identity from its `sub` claim, never the client credential or a gateway identity header.
 
-| Mode | Authentication | API caller identity |
-|------|----------------|---------------------|
-| `NONE` | None | None; development only |
-| `API` | The API validates the client's `Bearer` token | Configured claim of the client token |
-| `EDGE` | Authorino validates `ServiceAccount` tokens (TokenReview) and `Bearer` tokens (OIDC). The API does not validate tokens | None; audit fields use `system@hyperfleet.local` |
-| `EDGE+API` | Authorino validates the same schemes; Envoy replaces the client credential with a signed Wristband, which the API validates | Wristband `sub`, never the client credential or a gateway identity header |
+The API resolves tenant context from the validated Wristband rather than headers. See the [Wristband trust contract](gateway-authentication-design.md#wristband).
 
-In edge modes, Authorino sends `x-hyperfleet-system` and per-dimension tenant headers such as `x-tenant-org` and `x-tenant-project`. It also sends `x-hyperfleet-identity` for human callers, which the API does not read as caller identity in `EDGE+API`. Tenant enforcement uses the tenant and system headers in `EDGE`.
+Authorino `AuthConfig` defines the source claims for each deployment's tenant model. API configuration maps each signed Wristband claim to a tenancy key. For example, an on-prem deployment can map `org_id` to `org`.
 
-In `EDGE+API`, the API resolves tenant context from the validated Wristband rather than headers. See the [Wristband trust contract](gateway-authentication-design.md#wristband).
-
-Authorino `AuthConfig` defines the source claims for each deployment's tenant model. In `EDGE+API`, API configuration maps each signed Wristband claim to a tenancy key. For example, an on-prem deployment can map `org_id` to `org`.
-
-In `EDGE+API`, the API trusts one issuer: the Authorino Wristband issuer. Adding a human identity provider is an `AuthConfig` change only. In `API` mode, the API lists each accepted issuer and its JWKS source. Adding a tenant model is a configuration change on both sides (`AuthConfig` at the gateway, tenant dimensions on the API), with zero code changes and no rebuild in any component.
+The API trusts one issuer: the Authorino Wristband issuer. Adding a human identity provider is an `AuthConfig` change only. Adding a tenant model is a configuration change on both sides (`AuthConfig` at the gateway, tenant dimensions on the API), with zero code changes and no rebuild in any component.
 
 **Tenant resolution:** Tenant identity is stored as a single JSONB tenancy map per resource. See [Schema Changes](#schema-changes) for the full evaluation.
 
-**System-level bypass:** Internal callers (Sentinel, Adapters) authenticate at the gateway via Kubernetes TokenReview against a subject allowlist. They are not tenant-scoped. In edge modes, Authorino marks these callers as system identities. In `EDGE`, the API checks `x-hyperfleet-system` before reading dimension headers; in `EDGE+API`, it reads the validated `hf_system` Wristband claim.
+**System-level bypass:** Internal callers (Sentinel, Adapters) authenticate at the gateway via Kubernetes TokenReview against a subject allowlist. They are not tenant-scoped. Authorino marks these callers as system identities; the API reads the validated `hf_system` Wristband claim.
 
 The bypass removes tenant scoping on reads and lists. It does not grant general write access: system callers may write only status and conditions, and create, patch, and delete return `403`. See [Sentinel and Adapter Identity](#sentinel-and-adapter-identity) for the full evaluation.
 
-**Runtime header validation in `EDGE`:** Applies only to tenant-scoped callers; system callers take the bypass path above and skip it. A deployment's tenant model declares a fixed set of required and optional dimensions (e.g., org required, project optional), the same for every tenant-scoped caller in that deployment. Required dimension headers are guaranteed present, enforced by `AuthConfig` before headers render. Optional dimension headers are emitted only when the caller's underlying claim exists, and cleanly omitted otherwise.
-
-In `EDGE+API`, the API rejects missing required or invalid dimension claims and zero resolved dimensions with 403 before any DAO access.
-
-In `EDGE`, a request is rejected with 403 before any DAO access if any of the following are true:
-
-- it is missing a header its own rule expects
-- an expected header value is empty
-- it resolves zero dimensions (the matched rule expects none)
-
-The middleware never falls back to an unscoped query.
+**Runtime claim validation:** Applies only to tenant-scoped callers; system callers take the bypass path above and skip it. A deployment's tenant model declares a fixed set of required and optional dimensions (e.g., org required, project optional), the same for every tenant-scoped caller in that deployment. The API rejects a request with 403 before any DAO access when a required dimension claim is missing or invalid, or when it resolves zero dimensions. The middleware never falls back to an unscoped query.
 
 See [Containment matching semantics](#query-filtering) for how callers scoped to fewer dimensions than a resource still match it, and why zero dimensions specifically must fail closed rather than fall back to unscoped.
 
 **Dimension-list propagation:** No mechanism yet carries the expected-dimension list from the gateway to the API. The tenant model exists in two places that must be edited together: the `AuthConfig` CR and the API's own tenant config, rendered from Helm values. Keeping them in sync is a manual step, and a config-drift risk once multiple tenant models are live.
-
-The header alternatives below apply to `EDGE`. `EDGE+API` uses configured Wristband claim mappings instead of a tenancy header.
-
-Two options:
-
-- Per-dimension headers, with Authorino also asserting the expected dimension set. The API would validate against what the gateway asserts rather than a static list.
-- Single JSON tenancy header. The API parses it directly as the containment operand.
-
-**Recommendation:** Single JSON tenancy header. The API needs no dimension names at all, and one fixed header name means one fixed Envoy strip list. Authorino's `json` response type is a native, documented capability for composing multiple claims into one object, so this reuses the same `overrides`/emitted-header pattern `AuthConfig` already demonstrates with `hf_system`.
-
-Why not per-dimension headers with an assertion: it leaves the Envoy strip-list gap open. The strip list is a hardcoded superset of every tenant model's headers, so a new dimension header not yet added to it remains client-forgeable. It also has no existing Authorino mechanism to build on for asserting an "expected dimension set," unlike the JSON header option.
 
 ### Schema Changes
 
@@ -237,7 +207,7 @@ Options:
 
 **Uniqueness matches differently than visibility:** Resource name uniqueness (HYPERFLEET-1473, [hyperfleet-api#344](https://github.com/openshift-hyperfleet/hyperfleet-api/pull/344)) is enforced by a unique index on `(kind, name, tenancy)`, matched by exact tenancy-document equality, not containment, which is how reads match. A caller scoped to `{org: acme}` and one scoped to `{org: acme, project: p1}` are different tenancy documents, so both can create a resource named `prod`; the `{org: acme}` caller then sees two resources named `prod` under containment-based listing. This can't be fixed by a cleverer index: uniqueness over a containment relation isn't expressible by a btree. This is scoped to root resources: child resources (`owner_id IS NOT NULL`) stay unique on `(kind, owner_id, name)`, excluding tenancy entirely, since a child inherits its owner's tenancy map and its isolation is transitive through the globally-unique owner. Rows with `tenancy = '{}'` reproduce the old global-uniqueness behavior among themselves, since they all share the identical empty tenancy document. These are resources created before enforcement is enabled; see [Open Questions](#open-questions) for the rollout-ordering implications.
 
-**Parameterization invariant:** Tenant dimension values originate from gateway-injected headers or, in `EDGE+API`, validated Wristband claims. These values are externally controlled. DAO filtering must bind them as query parameters. String interpolation or dynamically constructed predicate fragments from tenant values are prohibited, regardless of how trusted the gateway is presumed to be. This prevents a compromised or misconfigured `AuthConfig` from using a crafted claim value to alter the query itself.
+**Parameterization invariant:** Tenant dimension values originate from validated Wristband claims. These values are externally controlled. DAO filtering must bind them as query parameters. String interpolation or dynamically constructed predicate fragments from tenant values are prohibited, regardless of how trusted the gateway is presumed to be. This prevents a compromised or misconfigured `AuthConfig` from using a crafted claim value to alter the query itself.
 
 **Write-path enforcement:** Tenant fields are never accepted from the request body. On creation of a root resource, the API derives the tenancy map from the caller's resolved tenant context and writes it to the resource's `tenancy` column; on creation of a child resource (`owner_id` set), the API copies the owner's tenancy map instead, so an owner and its children never differ in tenancy. Because a caller can only see an owner whose map contains the caller's, a broader caller can create a child into the owner's narrower scope; a root resource still stamps exactly the creating caller's dimensions. This value is immutable after creation. Update requests that attempt to modify it are rejected.
 
@@ -272,7 +242,7 @@ Cons:
 
 ### Option: Shared Sentinel with system identity
 
-Single Sentinel authenticates through the same Envoy and Authorino gateway as external traffic. Authorino validates its projected service account token via Kubernetes TokenReview against a subject allowlist (e.g., `system:serviceaccount:hyperfleet:sentinel`). It marks the caller as a system identity; the API reads `x-hyperfleet-system` in `EDGE` and the signed `hf_system` claim in `EDGE+API`.
+Single Sentinel authenticates through the same Envoy and Authorino gateway as external traffic. Authorino validates its projected service account token via Kubernetes TokenReview against a subject allowlist (e.g., `system:serviceaccount:hyperfleet:sentinel`). It marks the caller as a system identity; the API reads the signed `hf_system` claim.
 
 Pros:
 
@@ -337,12 +307,12 @@ Where does each responsibility live in the request pipeline?
 
 | Responsibility | Gateway (Envoy + Authorino) | Application (hyperfleet-api) |
 |----------------|------------------------------|-------------------------------|
-| JWT / token validation | Authorino, in edge modes: OIDC for `Bearer`, TokenReview for `ServiceAccount` | Client token in `API`; the Wristband in `EDGE+API`; disabled in `EDGE` |
-| Caller identity and tenant context | Authorino resolves tenant dimensions from validated claims and supplies headers and Wristband claims | Tenant enforcement reads headers in `EDGE` and validated Wristband claims in `EDGE+API`; caller identity comes from Wristband `sub` in `EDGE+API` |
+| JWT / token validation | Authorino: OIDC for `Bearer`, TokenReview for `ServiceAccount` | The Wristband |
+| Caller identity and tenant context | Authorino resolves tenant dimensions from validated claims and composes them into the Wristband | Tenant enforcement and caller identity come from the validated Wristband (`sub` and tenant claims) |
 | Rate limiting | Per-tenant throttling at network edge | Per-handler or global in-process |
 | Tenant filtering | N/A (no DB access) | DAO layer scopes reads and lists to the caller's tenant by containment; a child inherits its owner's tenancy, and the delete-path referencer check runs unscoped (see [Query Filtering](#query-filtering)) |
 
-See [JWT Claim Mapping](#jwt-claim-mapping) for the per-mode authentication contract.
+See [JWT Claim Mapping](#jwt-claim-mapping) for the authentication contract.
 
 ### Option: Gateway-first (JWT validation + tenant extraction at ingress)
 
@@ -351,7 +321,7 @@ Pros:
 - Bad requests rejected before hitting application pods. Saves compute.
 - Centralized auth config if HyperFleet adds more services in the future.
 - Applies uniformly to external and internal traffic: Sentinel and Adapters authenticate at the same gateway via TokenReview, they are not a separate code path.
-- Switching a tenant model or adding an identity provider is a configuration change, in the gateway and, depending on the mode, in the API, with zero code changes and no rebuild.
+- Switching a tenant model or adding an identity provider is a configuration change, in the gateway and in the API, with zero code changes and no rebuild.
 
 Cons:
 
@@ -390,9 +360,9 @@ Cons:
 
 ### Recommendation
 
-**Gateway-first**, per [ADR-0020](../adrs/0020-envoy-authorino-api-gateway.md) and [ADR-0034](../adrs/0034-gateway-authentication-modes.md). Envoy is the API ingress proxy, and in `EDGE` and `EDGE+API` Authorino authenticates all traffic, external and internal, and supplies tenant context. In `EDGE+API` the API takes caller identity and tenant context from the validated Wristband. In `API` mode the API validates the caller's token itself.
+**Gateway-first**, per [ADR-0020](../adrs/0020-envoy-authorino-api-gateway.md) and [ADR-0043](../adrs/0043-single-authentication-model.md). Envoy is the API ingress proxy, and Authorino authenticates all traffic, external and internal, and issues the Wristband. The API takes caller identity and tenant context from the validated Wristband.
 
-This supersedes this document's original phased plan (application middleware first, service mesh sidecar later). The gateway decision also resolves the sidecar/proxy option's biggest open question (how to establish a trusted identity-propagation boundary). It does so directly, through early header stripping before the authorization filter runs, trusted header injection after, and a NetworkPolicy restricting API pod ingress to the gateway only.
+This supersedes this document's original phased plan (application middleware first, service mesh sidecar later). The gateway decision also resolves the sidecar/proxy option's biggest open question (how to establish a trusted identity-propagation boundary). It does so directly, through early header stripping before the authorization filter runs, Wristband issuance after, and a NetworkPolicy restricting API pod ingress to the gateway only.
 
 Why not application-only:
 

@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: Leonardo Dorneles
-Last Updated: 2026-11-24
+Last Updated: 2026-12-09
 ---
 
 # Spike: Verify Authorino Revocation Delay and Issuer Enforcement for the Desire Store Gateway
@@ -35,7 +35,9 @@ findings here.
 ## 2. Method
 
 **Environment:** local kind cluster (Cilium CNI) with the `hyperfleet-infra`
-gateway stack (`HELMFILE_ENV=kind`, `AUTH_MODE=EDGE+API`), mock OIDC issuer
+gateway stack (`HELMFILE_ENV=kind`, `AUTH_MODE=EDGE+API` — the setting when the
+spike ran; [ADR-0043](../adrs/0043-single-authentication-model.md) has since
+fixed that model as the only one), mock OIDC issuer
 (`OIDC_ISSUER_MODE=mock`), via `make install-gateway`.
 
 **Deployed versions (2026-11-17):**
