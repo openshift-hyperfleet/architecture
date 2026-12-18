@@ -1,7 +1,7 @@
 ---
 Status: Active
 Owner: HyperFleet Architecture Team
-Last Updated: 2026-12-14
+Last Updated: 2026-12-18
 ---
 
 # Spike: Compliant Images for the Gateway Operands
@@ -10,11 +10,11 @@ Last Updated: 2026-12-14
 
 ## Result
 
-- **Recommendation: Option A.1.** Keep Envoy Gateway. Build its controller from source in Konflux. Use the Envoy binary from the OpenShift Service Mesh (OSSM) proxy image `registry.redhat.io/openshift-service-mesh/istio-proxyv2-rhel9` as the data plane. Ship it in a HyperFleet image that copies the binary, as Ansible Automation Platform (AAP) does; see [Proxy delivery](#proxy-delivery). Do not deploy the rate-limit image.
+- **Recommendation: Option A.1.** Keep Envoy Gateway. Build its controller from source in Konflux. Use the Envoy binary from the OpenShift Service Mesh (OSSM) proxy image `registry.redhat.io/openshift-service-mesh/istio-proxyv2-rhel9` as the data plane. Ship the OSSM image unchanged, as OpenShift Serverless does; see [Proxy delivery](#proxy-delivery). Do not deploy the rate-limit image.
 - **Rate-limit response.** The OSSM Envoy build has no `custom_response` filter, so the custom 429 body moves from the `BackendTrafficPolicy` `responseOverride` to a local reply mapper on the HTTP connection manager (HCM). The mapper uses `json_format` and matches only local rate-limit replies; see [review follow-ups](#review-follow-ups).
 - **Prototype result.** On arm64 kind, chart v3 with the OSSM image passed 27 of 27 checks with OpenShift 4.21 CRDs. With 4.20 and 4.22 CRDs, it passed 26 of 26 with the timeout check skipped. The HyperFleet proxy image with the copied OSSM binary passed 27 of 27 with 4.22 CRDs.
 - **Support.** The Service Mesh team does not support Envoy outside the Istio proxy. OpenShift Serverless and AAP run the OSSM Envoy without `pilot-agent` and support it in their own products. HyperFleet takes the same role; see [Red Hat products that ship the OSSM Envoy](#red-hat-products-that-ship-the-ossm-envoy).
-- **Release prerequisites.** Release Engineering must confirm that the HyperFleet tenant may build the controller from upstream source. Product Security must confirm that HyperFleet may release the OSSM Envoy binary in its own image. Product Security must also confirm the publication registry for partner installs. See the [stakeholder briefs](#stakeholder-inquiry-brief-1-konflux-release-engineering-and-product-security).
+- **Release prerequisites.** Konflux support confirmed the controller build from upstream source. The release pipeline needs `registry.redhat.io` access for the OSSM image. [ADR-0044](../adrs/0044-gateway-operand-image-sourcing.md#decision) records the answers.
 - **OKE.** No OKE deployment exists yet. `hyperfleet-infra` has only the `gcp`, `kind`, `e2e-gcp` and `e2e-kind` Helmfile environments, and its OCI stack has no OKE cluster (`terraform/oci/README.md:181` at `9692bb2`). Conforma checks the bundle at release, so the target cluster does not change which bundle images pass.
 
 ## Images in the Reverted Change
@@ -80,7 +80,7 @@ Jira shows that the pattern is known outside the two product teams:
 - [AAP-92770](https://redhat.atlassian.net/browse/AAP-92770) (2026): a post-quantum cryptography spike for the AAP proxy. Its finding: the OSSM Envoy is patched to use OpenSSL instead of BoringSSL. It is not an approval of the binary copy.
 - [ROSAENG-75034](https://redhat.atlassian.net/browse/ROSAENG-75034) and [ROSAENG-75862](https://redhat.atlassian.net/browse/ROSAENG-75862) (2026): ROSA Clusters Service sets its app-interface `ENVOY_IMAGE` to `registry.redhat.io/openshift-service-mesh/istio-proxyv2-rhel9:1.30.5`. The change reached production in November 2026. It deploys the image directly and not from an OLM bundle.
 
-No ticket found records an explicit approval by OSSM or Product Security. The search covered the OSSM, AAP, SRVKS, SRVCOM, KFLUXSPRT and PSSECDEV projects for `proxyv2`, and PRODSECRM for `envoy`, `istio-proxyv2` and `GOFIPS140`. A failed search does not prove that no approval exists.
+[SRVKS-386](https://redhat.atlassian.net/browse/SRVKS-386) (2020) records an approval by OSSM: the Service Mesh team reviewed the Kourier use of Envoy and approved it under a cross-product agreement. The agreement covers the Knative use cases only. [AAP-16257](https://redhat.atlassian.net/browse/AAP-16257) (2024) records the OSSM answer to AAP: support covers Envoy as Istio uses it, and no agreement followed.
 
 No Konflux tenant builds Envoy Gateway. In `konflux-release-data` at `5fa78e3c09`, no file under `config/` contains `envoy`, and no Component source URL contains `envoy`.
 
@@ -173,13 +173,13 @@ A.1 can deliver the OSSM Envoy in two forms:
 |-----------|----------------------------------------|----------------------------------------------------|
 | Bundle image | `registry.redhat.io/openshift-service-mesh/istio-proxyv2-rhel9` | `quay.io/redhat-services-prod/hyperfleet-tenant/hyperfleet/<proxy component>` |
 | `olm.allowed_registries` | Passes | Passes |
-| Release pipeline access (`olm.inaccessible_related_images`) | Needs Release Engineering to confirm access | Passes; the image is in the release plan |
+| Release pipeline access (`olm.unmapped_references`) | Needs `registry.redhat.io` access for the release service account | Passes; the image is in the release plan |
 | Pull secret on OKE | Needed for `registry.redhat.io` | Not needed; the HyperFleet repository is public ([review follow-up 4](#review-follow-ups)) |
 | Pull secret at build time | Not needed | Needed for `registry.redhat.io` in the HyperFleet tenant |
 | New Konflux component | None | One image with one copy stage |
 | Prototype | All A.1 runs except the last | Built for arm64 and amd64; 27 of 27 on arm64 |
 
-**Recommendation: the AAP form.** It removes the release-access question and the OKE pull secret for the proxy.
+**Recommendation: the Serverless form.** The AAP form removed the release access and the OKE pull secret for the proxy. The Red Hat Authorino and cert-manager images need both ([HYPERFLEET-1988](https://redhat.atlassian.net/browse/HYPERFLEET-1988)), so the copy adds a build and removes no requirement.
 
 The prototype image has one copy stage and one install step:
 
@@ -348,10 +348,10 @@ The PR that re-lands the gateway operands in `hyperfleet-operator` must:
 1. Register an Envoy Gateway component in `konflux-release-data` and map its release repository in the `hyperfleet` release plan. The registration must merge before the first push build.
 2. Build the controller as in the prototype: `ubi9/go-toolset` builder, `ubi9/ubi-minimal` runtime, `GOFIPS140=v1.0.0`, `-tags=fips,no_openssl`, a `fips.go` overlay and the FIPS checks of the container image standard.
 3. Use the Konflux controller digest for the controller Deployment, the certgen Job and `shutdownManager.image`.
-4. Build the proxy image in the AAP form from the OSSM manifest-list digest. Register it in `konflux-release-data` like the controller. Set its digest on every `EnvoyProxy`.
+4. Set the OSSM proxy image, pinned by its manifest-list digest, on every `EnvoyProxy` and in `relatedImages`.
 5. Remove `rateLimitDeployment` from the Envoy Gateway config. List exactly two gateway images in `relatedImages`.
 6. Render the 429 body only as the local reply mapper above, never with `responseOverride`.
 7. Run the 27 trust-contract checks on amd64. Rerun them for every Envoy Gateway or OSSM image bump, and keep the Envoy Gateway minor on the OSSM Envoy minor.
 8. Provide the cleanup for clusters that enabled the reverted operands, as the PR 409 review requires.
-9. On OKE, the AAP form needs no pull secret for the gateway images. If HyperFleet ships the Serverless form, supply a pull secret for `registry.redhat.io` through `imagePullSecrets`, or mirror the image. Either needs a `HyperFleetConfig` decision.
+9. On OKE, supply a pull secret for `registry.redhat.io` through `imagePullSecrets`, or mirror the image. Either needs a `HyperFleetConfig` decision, shared with the Authorino and cert-manager images.
 10. Stay on Envoy Gateway v1.9.x until OSSM ships Envoy 1.40, which v1.10 needs.
